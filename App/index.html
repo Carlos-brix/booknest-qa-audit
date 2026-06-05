@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BookNest — Short Stays Made Simple</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #F8FAFC;
+      color: #1E293B;
+      line-height: 1.5;
+    }
+    header {
+      background: #0F172A;
+      color: white;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { font-size: 1.5rem; }
+    header h1 span { color: #5EEAD4; }
+    .tier-toggle { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
+    .tier-toggle .badge {
+      background: #5EEAD4;
+      color: #0F172A;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.75rem;
+      display: none;
+    }
+    .tier-toggle.active .badge { display: inline-block; }
+    main {
+      max-width: 1100px;
+      margin: 2rem auto;
+      padding: 0 2rem;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 2rem;
+    }
+    .panel {
+      background: white;
+      border-radius: 8px;
+      padding: 1.5rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      margin-bottom: 1.5rem;
+    }
+    .panel h2 { font-size: 1.1rem; margin-bottom: 1rem; color: #0F172A; }
+    .form-row { display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .form-field { flex: 1; min-width: 140px; }
+    .form-field label {
+      display: block;
+      font-size: 0.8rem;
+      color: #64748B;
+      margin-bottom: 0.3rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .form-field input, .form-field select {
+      width: 100%;
+      padding: 0.5rem 0.7rem;
+      border: 1px solid #CBD5E1;
+      border-radius: 4px;
+      font-size: 0.95rem;
+    }
+    button {
+      background: #0D9488;
+      color: white;
+      border: none;
+      padding: 0.6rem 1.2rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+    button:hover { background: #0F766E; }
+    button.secondary {
+      background: white;
+      color: #0D9488;
+      border: 1px solid #0D9488;
+    }
+    .room-card {
+      border: 1px solid #E2E8F0;
+      border-radius: 6px;
+      padding: 1rem;
+      margin-bottom: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .room-card.selected { border-color: #0D9488; background: #F0FDFA; }
+    .room-info h3 { font-size: 1rem; margin-bottom: 0.2rem; }
+    .room-info p { font-size: 0.85rem; color: #64748B; }
+    .room-price { text-align: right; }
+    .room-price .price { font-size: 1.1rem; font-weight: 600; color: #0F172A; }
+    .room-price .unit { font-size: 0.75rem; color: #64748B; }
+    .room-card button { margin-top: 0.4rem; padding: 0.4rem 0.8rem; font-size: 0.85rem; }
+    .addon-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid #F1F5F9;
+    }
+    .addon-row:last-child { border-bottom: none; }
+    .addon-row label { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; }
+    .addon-row .addon-price { font-size: 0.9rem; color: #64748B; }
+    .coupon-row { display: flex; gap: 0.5rem; }
+    .coupon-row input { flex: 1; }
+    .coupon-status {
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+      padding: 0.4rem 0.7rem;
+      border-radius: 4px;
+      display: none;
+    }
+    .coupon-status.ok { background: #D1FAE5; color: #065F46; display: block; }
+    .coupon-status.err { background: #FEE2E2; color: #991B1B; display: block; }
+    .summary { position: sticky; top: 1rem; }
+    .summary-lines { margin-bottom: 1rem; }
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      padding: 0.3rem 0;
+      color: #475569;
+    }
+    .summary-line.discount { color: #0D9488; }
+    .summary-line.bold { font-weight: 600; color: #0F172A; padding-top: 0.6rem; border-top: 1px solid #E2E8F0; margin-top: 0.4rem; }
+    .summary-line.total { font-size: 1.2rem; font-weight: 700; color: #0F172A; padding-top: 0.8rem; border-top: 2px solid #0F172A; margin-top: 0.6rem; }
+    .book-btn { width: 100%; padding: 0.8rem; font-size: 1rem; margin-top: 1rem; }
+    .empty-summary { color: #94A3B8; text-align: center; padding: 1rem 0; font-size: 0.9rem; }
+    .policy {
+      font-size: 0.8rem;
+      color: #64748B;
+      margin-top: 1rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid #F1F5F9;
+    }
+    .confirmation {
+      background: #D1FAE5;
+      color: #065F46;
+      padding: 1rem;
+      border-radius: 6px;
+      margin-top: 1rem;
+      display: none;
+    }
+    .confirmation.show { display: block; }
+    .cancel-section {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid #E2E8F0;
+      display: none;
+    }
+    .cancel-section.show { display: block; }
+    .cancel-section button { background: #EF4444; }
+    .refund-info { font-size: 0.85rem; color: #475569; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Book<span>Nest</span></h1>
+    <div class="tier-toggle" id="tierToggle">
+      <label>
+        <input type="checkbox" id="memberPlus" data-testid="member-plus-toggle" />
+        Plus Member
+      </label>
+      <span class="badge">PLUS</span>
+    </div>
+  </header>
+
+  <main>
+    <div>
+      <section class="panel">
+        <h2>Find your stay</h2>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="checkIn">Check-in</label>
+            <input type="date" id="checkIn" data-testid="check-in" />
+          </div>
+          <div class="form-field">
+            <label for="checkOut">Check-out</label>
+            <input type="date" id="checkOut" data-testid="check-out" />
+          </div>
+          <div class="form-field">
+            <label for="guests">Guests</label>
+            <select id="guests" data-testid="guests">
+              <option value="1">1 guest</option>
+              <option value="2">2 guests</option>
+              <option value="3">3 guests</option>
+              <option value="4">4 guests</option>
+              <option value="5">5 guests</option>
+              <option value="6">6 guests</option>
+              <option value="7">7 guests</option>
+              <option value="8">8 guests</option>
+              <option value="9">9 guests</option>
+              <option value="10">10 guests</option>
+            </select>
+          </div>
+        </div>
+        <button id="searchBtn" data-testid="search-btn">Search availability</button>
+      </section>
+
+      <section class="panel" id="roomsPanel">
+        <h2>Available rooms</h2>
+        <div id="roomsList"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Add-ons</h2>
+        <div class="addon-row">
+          <label>
+            <input type="checkbox" data-addon="breakfast" data-testid="addon-breakfast" />
+            Breakfast for two
+          </label>
+          <span class="addon-price">$15 / night / room</span>
+        </div>
+        <div class="addon-row">
+          <label>
+            <input type="checkbox" data-addon="parking" data-testid="addon-parking" />
+            Parking
+          </label>
+          <span class="addon-price">$10 / night</span>
+        </div>
+        <div class="addon-row">
+          <label>
+            <input type="checkbox" data-addon="lateCheckout" data-testid="addon-late-checkout" />
+            Late checkout (until 4 PM)
+          </label>
+          <span class="addon-price">$25 (one-time fee)</span>
+        </div>
+      </section>
+    </div>
+
+    <aside class="summary">
+      <div class="panel">
+        <h2>Your booking</h2>
+        <div class="coupon-row">
+          <input type="text" id="couponInput" placeholder="Promo code" data-testid="coupon-input" />
+          <button id="applyCouponBtn" class="secondary" data-testid="apply-coupon">Apply</button>
+        </div>
+        <div class="coupon-status" id="couponStatus" data-testid="coupon-status"></div>
+
+        <div id="summaryContent">
+          <div class="empty-summary" id="emptyMsg">Pick dates and a room to see your total</div>
+          <div class="summary-lines" id="summaryLines"></div>
+        </div>
+
+        <button class="book-btn" id="bookBtn" data-testid="book-btn">Book now</button>
+
+        <div class="policy">
+          <strong>Cancellation:</strong> Free cancellation up to 48 hours before check-in.
+          After that, a 50% fee applies.
+        </div>
+
+        <div class="confirmation" id="confirmation" data-testid="confirmation">
+          Booking confirmed! Confirmation #<span id="confirmationCode"></span>
+        </div>
+
+        <div class="cancel-section" id="cancelSection">
+          <button id="cancelBtn" data-testid="cancel-btn">Cancel booking</button>
+          <div class="refund-info" id="refundInfo"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // ====== DATA ======
+    const ROOMS = [
+      { id: "cozy", name: "Cozy Studio",     desc: "Compact, downtown view",       price: 95,  maxGuests: 2 },
+      { id: "garden", name: "Garden Suite",  desc: "Private garden access",         price: 140, maxGuests: 3 },
+      { id: "family", name: "Family Loft",   desc: "Two bedrooms, kitchen",         price: 210, maxGuests: 5 }
+    ];
+
+    const COUPONS = {
+      "WEEKEND10": { discount: 0.10, weekendOnly: true,  desc: "10% off weekend stays (Fri–Sun)" },
+      "SAVE15":    { discount: 0.15, weekendOnly: false, desc: "15% off any stay" }
+    };
+
+    const ADDON_PRICES = {
+      breakfast:    15,
+      parking:      10,
+      lateCheckout: 25
+    };
+
+    const TAX_RATE = 0.12;
+    const PLUS_DISCOUNT = 0.15;
+    const PLUS_DISPLAY = "15% off";
+
+    // ====== STATE ======
+    const state = {
+      checkIn: null,
+      checkOut: null,
+      guests: 1,
+      selectedRoomId: null,
+      addons: { breakfast: false, parking: false, lateCheckout: false },
+      coupon: null,
+      memberPlus: false,
+      booked: false,
+      bookedAt: null
+    };
+
+    // ====== HELPERS ======
+    function $(sel) { return document.querySelector(sel); }
+    function $$(sel) { return document.querySelectorAll(sel); }
+
+    function nightsBetween(a, b) {
+      if (!a || !b) return 0;
+      const ms = new Date(b) - new Date(a);
+      return Math.floor(ms / (1000 * 60 * 60 * 24));
+    }
+
+    function isWeekend(dateStr) {
+      const d = new Date(dateStr + "T00:00:00");
+      const day = d.getDay();
+      return day === 5 || day === 6 || day === 0;
+    }
+
+    function fmt(n) {
+      return "$" + n.toFixed(2);
+    }
+
+    function todayStr() {
+      const d = new Date();
+      return d.toISOString().slice(0, 10);
+    }
+
+    // ====== PRICING ======
+    function calculate() {
+      const nights = nightsBetween(state.checkIn, state.checkOut);
+      const room = ROOMS.find(r => r.id === state.selectedRoomId);
+
+      let roomSubtotal = 0;
+      if (room) roomSubtotal = room.price * nights;
+
+      let addonTotal = 0;
+      if (state.addons.breakfast)    addonTotal += ADDON_PRICES.breakfast * nights;
+      if (state.addons.parking)      addonTotal += ADDON_PRICES.parking * nights;
+      // BUG-006 fix: late checkout is a flat fee per booking, not per night
+      if (state.addons.lateCheckout) addonTotal += ADDON_PRICES.lateCheckout;
+
+      const subtotal = roomSubtotal + addonTotal;
+
+      let memberDiscount = 0;
+      let couponDiscount = 0;
+      if (state.memberPlus) {
+        memberDiscount = subtotal * PLUS_DISCOUNT;
+      }
+      if (state.coupon && COUPONS[state.coupon]) {
+        const c = COUPONS[state.coupon];
+        couponDiscount = subtotal * c.discount;
+      }
+      // BUG-002 fix: apply the larger discount, never both
+      const totalDiscount = Math.max(memberDiscount, couponDiscount);
+
+      // BUG-003 fix: tax must be computed on the post-discount subtotal
+      const tax = (subtotal - totalDiscount) * TAX_RATE;
+
+      const total = subtotal - totalDiscount + tax;
+
+      return { nights, roomSubtotal, addonTotal, subtotal, memberDiscount, couponDiscount, totalDiscount, tax, total, room };
+    }
+
+    // ====== RENDER ======
+    function renderRooms() {
+      const list = $("#roomsList");
+      list.innerHTML = "";
+      ROOMS.forEach(r => {
+        const card = document.createElement("div");
+        card.className = "room-card" + (state.selectedRoomId === r.id ? " selected" : "");
+        card.setAttribute("data-testid", "room-" + r.id);
+        card.innerHTML = `
+          <div class="room-info">
+            <h3>${r.name}</h3>
+            <p>${r.desc} · Sleeps ${r.maxGuests}</p>
+          </div>
+          <div class="room-price">
+            <div class="price">${fmt(r.price)}</div>
+            <div class="unit">per night</div>
+            <button data-room="${r.id}" data-testid="select-${r.id}">
+              ${state.selectedRoomId === r.id ? "Remove" : "Select"}
+            </button>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function renderSummary() {
+      const empty = $("#emptyMsg");
+      const lines = $("#summaryLines");
+      lines.innerHTML = "";
+
+      if (!state.selectedRoomId && !Object.values(state.addons).some(v => v)) {
+        empty.style.display = "block";
+        return;
+      }
+      empty.style.display = "none";
+
+      const c = calculate();
+
+      const addLine = (label, val, cls = "") => {
+        const div = document.createElement("div");
+        div.className = "summary-line " + cls;
+        div.innerHTML = `<span>${label}</span><span>${val}</span>`;
+        lines.appendChild(div);
+      };
+
+      if (c.room) {
+        addLine(`${c.room.name} × ${c.nights} night${c.nights === 1 ? "" : "s"}`, fmt(c.roomSubtotal));
+      }
+      if (state.addons.breakfast)    addLine("Breakfast", fmt(ADDON_PRICES.breakfast * c.nights));
+      if (state.addons.parking)      addLine("Parking", fmt(ADDON_PRICES.parking * c.nights));
+      // BUG-006 fix (display): show flat fee, not per-night amount
+      if (state.addons.lateCheckout) addLine("Late checkout", fmt(ADDON_PRICES.lateCheckout));
+
+      addLine("Subtotal", fmt(c.subtotal), "bold");
+
+      if (c.memberDiscount > 0) addLine(`Plus member (${PLUS_DISPLAY})`, "−" + fmt(c.memberDiscount), "discount");
+      if (c.couponDiscount > 0) addLine(`Coupon ${state.coupon}`, "−" + fmt(c.couponDiscount), "discount");
+
+      addLine("Tax (12%)", fmt(c.tax));
+      addLine("Total", fmt(c.total), "total");
+    }
+
+    function renderTier() {
+      $("#tierToggle").classList.toggle("active", state.memberPlus);
+    }
+
+    function renderRefundInfo() {
+      if (!state.bookedAt) {
+        $("#refundInfo").textContent = "";
+        return;
+      }
+      // BUG-011 fix: use the locked check-in date from booking time, not the live input
+      const lockedCheckIn = state.bookedCheckIn || state.checkIn;
+      const checkInTime = new Date(lockedCheckIn + "T00:00:00").getTime();
+      const now = Date.now();
+      const hoursToCheckIn = (checkInTime - now) / (1000 * 60 * 60);
+      const isFreeCancellation = hoursToCheckIn > 48;
+      const c = calculate();
+      if (isFreeCancellation) {
+        $("#refundInfo").innerHTML = `Full refund available (${fmt(c.total)}).`;
+      } else {
+        $("#refundInfo").innerHTML = `Late cancellation — 50% refund (${fmt(c.total / 2)}).`;
+      }
+    }
+
+    function renderAll() {
+      renderRooms();
+      renderSummary();
+      renderTier();
+      renderRefundInfo();
+    }
+
+    // ====== EVENTS ======
+    function bindEvents() {
+      $("#checkIn").addEventListener("change", e => {
+        state.checkIn = e.target.value;
+        // BUG-010 fix: re-validate weekend-only coupons when check-in date changes
+        if (state.coupon && COUPONS[state.coupon] && COUPONS[state.coupon].weekendOnly) {
+          if (!isWeekend(state.checkIn)) {
+            state.coupon = null;
+            const st = $("#couponStatus");
+            st.className = "coupon-status err";
+            st.textContent = "WEEKEND10 is not valid for this check-in date";
+          }
+        }
+        renderAll();
+      });
+      $("#checkOut").addEventListener("change", e => {
+        state.checkOut = e.target.value;
+        renderAll();
+      });
+      $("#guests").addEventListener("change", e => {
+        state.guests = parseInt(e.target.value, 10);
+        renderAll();
+      });
+      $("#searchBtn").addEventListener("click", () => {
+        renderAll();
+      });
+      $("#roomsList").addEventListener("click", e => {
+        if (e.target.tagName === "BUTTON") {
+          const id = e.target.getAttribute("data-room");
+          state.selectedRoomId = (state.selectedRoomId === id) ? null : id;
+          renderAll();
+        }
+      });
+      document.querySelectorAll("input[data-addon]").forEach(cb => {
+        cb.addEventListener("change", e => {
+          state.addons[e.target.getAttribute("data-addon")] = e.target.checked;
+          renderAll();
+        });
+      });
+      $("#memberPlus").addEventListener("change", e => {
+        state.memberPlus = e.target.checked;
+        renderAll();
+      });
+      $("#applyCouponBtn").addEventListener("click", () => {
+        const code = $("#couponInput").value.trim().toUpperCase();
+        const status = $("#couponStatus");
+        if (!code) {
+          state.coupon = null;
+          status.className = "coupon-status";
+          status.textContent = "";
+          renderAll();
+          return;
+        }
+        if (COUPONS[code]) {
+          const c = COUPONS[code];
+          // BUG-004 fix: enforce weekend-only condition for WEEKEND10
+          if (c.weekendOnly && state.checkIn && !isWeekend(state.checkIn)) {
+            state.coupon = null;
+            status.className = "coupon-status err";
+            status.textContent = "WEEKEND10 is valid only for Fri–Sun check-ins";
+          } else {
+            state.coupon = code;
+            status.className = "coupon-status ok";
+            status.textContent = `Applied: ${c.desc}`;
+          }
+        } else {
+          state.coupon = null;
+          status.className = "coupon-status err";
+          status.textContent = "Invalid promo code";
+        }
+        renderAll();
+      });
+      $("#bookBtn").addEventListener("click", () => {
+        if (!state.selectedRoomId || !state.checkIn || !state.checkOut) {
+          alert("Please select dates and a room before booking.");
+          return;
+        }
+        // BUG-007 fix: minimum 1-day advance booking
+        const today = new Date().toISOString().slice(0, 10);
+        if (state.checkIn <= today) {
+          alert("Check-in must be at least 1 day in the future.");
+          return;
+        }
+        // BUG-008 fix: check-out must be after check-in
+        const nights = nightsBetween(state.checkIn, state.checkOut);
+        if (nights <= 0) {
+          alert("Check-out must be after check-in.");
+          return;
+        }
+        // BUG-012 fix: maximum 30 nights
+        if (nights > 30) {
+          alert("Maximum stay is 30 nights.");
+          return;
+        }
+        // BUG-009 fix: guest count vs room capacity
+        const room = ROOMS.find(r => r.id === state.selectedRoomId);
+        if (room && state.guests > room.maxGuests) {
+          alert(`The selected room sleeps up to ${room.maxGuests} guests.`);
+          return;
+        }
+        state.booked = true;
+        state.bookedAt = Date.now();
+        // BUG-011 fix: lock check-in date at booking time for refund calculations
+        state.bookedCheckIn = state.checkIn;
+        const code = "BN-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+        $("#confirmationCode").textContent = code;
+        $("#confirmation").classList.add("show");
+        $("#cancelSection").classList.add("show");
+        renderRefundInfo();
+      });
+      $("#cancelBtn").addEventListener("click", () => {
+        // BUG-011 fix: use locked check-in date
+        const lockedCheckIn = state.bookedCheckIn || state.checkIn;
+        const checkInTime = new Date(lockedCheckIn + "T00:00:00").getTime();
+        const now = Date.now();
+        const hoursToCheckIn = (checkInTime - now) / (1000 * 60 * 60);
+        const c = calculate();
+        if (hoursToCheckIn > 48) {
+          alert(`Cancellation processed. Full refund of ${fmt(c.total)} issued.`);
+        } else {
+          alert(`Cancellation processed. 50% refund of ${fmt(c.total / 2)} issued.`);
+        }
+        state.booked = false;
+        state.bookedAt = null;
+        $("#confirmation").classList.remove("show");
+        $("#cancelSection").classList.remove("show");
+        renderAll();
+      });
+    }
+
+    // ====== INIT ======
+    function init() {
+      renderRooms();
+      bindEvents();
+    }
+    init();
+  </script>
+</body>
+</html>

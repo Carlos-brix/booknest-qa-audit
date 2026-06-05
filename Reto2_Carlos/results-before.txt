@@ -1,0 +1,517 @@
+
+Running 50 tests using 4 workers
+
+[WebServer] ::1 - - [04/Jun/2026 14:14:22] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:22] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:22] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:22] "GET / HTTP/1.1" 200 -
+  ✓   1 tests/ux.spec.ts:15:7 › Real-time summary updates › U-001: Summary shows room name and night count when room is selected (720ms)
+  ✓   3 tests/functionality.spec.ts:68:7 › Pricing — room subtotal › F-001: Cozy Studio × 3 nights = $285 subtotal, $319.20 total (725ms)
+  ✓   2 tests/ui.spec.ts:13:5 › UI-001: Plus badge hidden by default; visible when Plus toggle is active (745ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:22] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:22] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:22] "GET / HTTP/1.1" 200 -
+  ✓   6 tests/functionality.spec.ts:77:7 › Pricing — room subtotal › F-002: Garden Suite × 2 nights = $280 subtotal, $313.60 total (410ms)
+  ✓   7 tests/ui.spec.ts:24:5 › UI-002: Selected room card has the "selected" CSS class (414ms)
+  ✓   5 tests/ux.spec.ts:28:7 › Real-time summary updates › U-002: Summary updates when dates are changed after room is selected (455ms)
+  ✓   4 tests/accessibility.spec.ts:24:5 › A-001: No critical a11y violations on page load (1.2s)
+[WebServer] ::1 - - [04/Jun/2026 14:14:23] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:23] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:23] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:23] "GET / HTTP/1.1" 200 -
+  ✓   8 tests/functionality.spec.ts:92:7 › Pricing — add-ons › F-003: Breakfast $15 × 3 nights = $45 added to total (467ms)
+  ✓   9 tests/ui.spec.ts:36:5 › UI-003: Discount line is present in summary with a leading minus sign (473ms)
+  ✓  10 tests/ux.spec.ts:43:7 › Real-time summary updates › U-003: Summary updates when an add-on is toggled on and off (470ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:23] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:23] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:23] "GET / HTTP/1.1" 200 -
+  ✓  14 tests/ux.spec.ts:60:7 › Real-time summary updates › U-004: Empty summary state shown before dates and room are selected (189ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:23] "GET / HTTP/1.1" 200 -
+  ✓  13 tests/ui.spec.ts:53:5 › UI-004: Confirmation panel hidden before booking; visible after (419ms)
+  ✓  12 tests/functionality.spec.ts:101:7 › Pricing — add-ons › F-004: Parking $10 × 3 nights = $30 added to total (452ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:24] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:24] "GET / HTTP/1.1" 200 -
+  ✓  15 tests/ux.spec.ts:74:7 › Coupon feedback › U-005: Valid coupon SAVE15 shows success status with description (323ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:24] "GET / HTTP/1.1" 200 -
+  ✓  11 tests/accessibility.spec.ts:42:5 › A-002: No critical a11y violations after room search (1.2s)
+[WebServer] ::1 - - [04/Jun/2026 14:14:24] "GET / HTTP/1.1" 200 -
+  ✓  16 tests/ui.spec.ts:66:5 › UI-005: Cancel section hidden before booking; visible after (425ms)
+  ✓  18 tests/ux.spec.ts:86:7 › Coupon feedback › U-006: Invalid coupon shows error status with "Invalid promo code" message (338ms)
+  ✘  17 tests/functionality.spec.ts:109:7 › Pricing — add-ons › F-005: Late checkout is a $25 flat fee — not multiplied by night count (429ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:24] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:24] "GET / HTTP/1.1" 200 -
+  ✓  20 tests/ui.spec.ts:79:5 › UI-006: Coupon status has green background on success, red background on error (335ms)
+  ✓  21 tests/ux.spec.ts:97:7 › Coupon feedback › U-007: Clearing coupon input and clicking Apply resets the status (338ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:24] "GET / HTTP/1.1" 200 -
+  ✓  22 tests/ux.spec.ts:111:7 › Coupon feedback › U-008: Coupon input is case-insensitive (save15 = SAVE15) (181ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:25] "GET / HTTP/1.1" 200 -
+  ✓  23 tests/ux.spec.ts:128:7 › Booking flow › U-009: Book without room — error shown, confirmation not visible (201ms)
+  ✓  19 tests/accessibility.spec.ts:64:5 › A-003: No critical a11y violations after booking confirmation (1.0s)
+[WebServer] ::1 - - [04/Jun/2026 14:14:25] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:25] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:25] "GET / HTTP/1.1" 200 -
+  ✓  26 tests/accessibility.spec.ts:86:5 › A-004: Check-in, Check-out, and Guests inputs have associated accessible labels (185ms)
+  ✓  25 tests/ux.spec.ts:138:7 › Booking flow › U-010: Book with all fields filled — confirmation shows BN-XXXXXX code (317ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:25] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:25] "GET / HTTP/1.1" 200 -
+  ✓  27 tests/accessibility.spec.ts:102:5 › A-005: Coupon status element is visible with text after applying a coupon (202ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:25] "GET / HTTP/1.1" 200 -
+  ✘  24 tests/functionality.spec.ts:127:7 › Discounts — Plus membership › F-006: Plus membership gives 15% off (not 10%) (395ms)
+  ✓  28 tests/ux.spec.ts:151:7 › Booking flow › U-011: After cancellation — confirmation hidden, widget usable for new booking (366ms)
+  ✓  29 tests/accessibility.spec.ts:120:5 › A-006: Search and Apply buttons respond to keyboard Enter activation (268ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:26] "GET / HTTP/1.1" 200 -
+[WebServer] ::1 - - [04/Jun/2026 14:14:26] "GET / HTTP/1.1" 200 -
+  ✓  31 tests/functionality.spec.ts:137:7 › Discounts — Plus membership › F-007: Plus badge appears in header when toggle is active (289ms)
+
+=== Full Axe Violations Report ===
+[SERIOUS] color-contrast: Ensure the contrast between foreground and background colors meets WCAG 2 AA minimum contrast ratio thresholds
+  → <button id="searchBtn" data-testid="search-btn">Search availability</button>
+  → <button data-room="cozy" data-testid="select-cozy">
+              Remove
+            </button>
+  → <button data-room="garden" data-testid="select-garden">
+              Select
+            </button>
+  → <button data-room="family" data-testid="select-family">
+              Select
+            </button>
+  → <button id="applyCouponBtn" class="secondary" data-testid="apply-coupon">Apply</button>
+  → <span>Coupon SAVE15</span>
+  → <span>−$28.50</span>
+  → <button class="book-btn" id="bookBtn" data-testid="book-btn">Book now</button>
+
+=== Violation summary ===
+  Critical: 0
+  Serious:  1
+  Moderate: 0
+  Minor:    0
+  Total:    1
+  ✓  30 tests/accessibility.spec.ts:144:5 › A-007: Full a11y audit report for all violation levels (910ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:26] "GET / HTTP/1.1" 200 -
+  ✓  32 tests/functionality.spec.ts:154:7 › Discounts — Promo codes › F-008: SAVE15 gives 15% off any stay (309ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:27] "GET / HTTP/1.1" 200 -
+  ✓  33 tests/functionality.spec.ts:164:7 › Discounts — Promo codes › F-009: WEEKEND10 is accepted on a weekend check-in (Fri/Sat/Sun) (274ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:27] "GET / HTTP/1.1" 200 -
+  ✘  34 tests/functionality.spec.ts:177:7 › Discounts — Promo codes › F-010: WEEKEND10 is rejected on a weekday check-in (5.3s)
+[WebServer] ::1 - - [04/Jun/2026 14:14:33] "GET / HTTP/1.1" 200 -
+  ✓  35 tests/functionality.spec.ts:192:7 › Discounts — Promo codes › F-011: Invalid coupon code shows error status (281ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:33] "GET / HTTP/1.1" 200 -
+  ✘  36 tests/functionality.spec.ts:209:7 › Discounts — Stacking (correlational) › FC-001: Plus + SAVE15 — only the larger discount applies, never both (339ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:34] "GET / HTTP/1.1" 200 -
+  ✘  37 tests/functionality.spec.ts:226:7 › Discounts — Stacking (correlational) › FC-002: Plus + WEEKEND10 on a valid weekend — larger wins, no stacking (371ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:36] "GET / HTTP/1.1" 200 -
+  ✘  38 tests/functionality.spec.ts:245:7 › Discounts — Stacking (correlational) › FC-003: WEEKEND10 applied on Fri — dates changed to weekday — coupon invalidated (5.4s)
+[WebServer] ::1 - - [04/Jun/2026 14:14:42] "GET / HTTP/1.1" 200 -
+  ✘  39 tests/functionality.spec.ts:268:7 › Discounts — Stacking (correlational) › FC-004: Late checkout + 3-night stay — total fee is $25 flat, not $75 (339ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:43] "GET / HTTP/1.1" 200 -
+  ✘  40 tests/functionality.spec.ts:283:7 › Discounts — Stacking (correlational) › FC-005: SAVE15 applied + Plus active — tax on post-discount base (333ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:44] "GET / HTTP/1.1" 200 -
+  ✘  41 tests/functionality.spec.ts:298:7 › Discounts — Stacking (correlational) › FC-006: Booking confirmed — changing check-in does not alter the refund (5.4s)
+[WebServer] ::1 - - [04/Jun/2026 14:14:50] "GET / HTTP/1.1" 200 -
+  ✓  42 tests/functionality.spec.ts:331:7 › Tax calculation › F-012: Tax is 12% of subtotal when no discount applies (298ms)
+[WebServer] ::1 - - [04/Jun/2026 14:14:50] "GET / HTTP/1.1" 200 -
+  ✘  43 tests/functionality.spec.ts:346:7 › Date validation › F-013: Booking blocked when check-in is today (5.3s)
+[WebServer] ::1 - - [04/Jun/2026 14:14:56] "GET / HTTP/1.1" 200 -
+  ✘  44 tests/functionality.spec.ts:359:7 › Date validation › F-014: Booking blocked when check-in is in the past (5.3s)
+[WebServer] ::1 - - [04/Jun/2026 14:15:02] "GET / HTTP/1.1" 200 -
+  ✘  45 tests/functionality.spec.ts:371:7 › Date validation › F-015: Booking blocked when check-out is on or before check-in (5.3s)
+[WebServer] ::1 - - [04/Jun/2026 14:15:08] "GET / HTTP/1.1" 200 -
+  ✘  46 tests/functionality.spec.ts:385:7 › Date validation › F-016: Booking blocked when stay exceeds 30 nights (5.3s)
+[WebServer] ::1 - - [04/Jun/2026 14:15:14] "GET / HTTP/1.1" 200 -
+  ✘  47 tests/functionality.spec.ts:405:7 › Booking and cancellation › F-017: Booking blocked when guest count exceeds room capacity (5.3s)
+[WebServer] ::1 - - [04/Jun/2026 14:15:20] "GET / HTTP/1.1" 200 -
+  ✓  48 tests/functionality.spec.ts:419:7 › Booking and cancellation › F-018: Successful booking shows confirmation code in BN-XXXXXX format (323ms)
+[WebServer] ::1 - - [04/Jun/2026 14:15:21] "GET / HTTP/1.1" 200 -
+  ✘  49 tests/functionality.spec.ts:428:7 › Booking and cancellation › F-019: Free cancellation at >48h before check-in yields full refund (5.3s)
+[WebServer] ::1 - - [04/Jun/2026 14:15:27] "GET / HTTP/1.1" 200 -
+  ✓  50 tests/functionality.spec.ts:446:7 › Booking and cancellation › F-020: Late cancellation at ≤48h before check-in yields 50% refund (327ms)
+
+
+  1) tests/functionality.spec.ts:109:7 › Pricing — add-ons › F-005: Late checkout is a $25 flat fee — not multiplied by night count 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeCloseTo[2m([22m[32mexpected[39m[2m, [22mprecision[2m)[22m
+
+    Expected: [32m347.2[39m
+    Received: [31m403.2[39m
+
+    Expected precision:    1
+    Expected difference: < [32m0.05[39m
+    Received difference:   [31m56[39m
+
+      114 |     // $285 room + $25 flat = $310, tax $37.20, total $347.20
+      115 |     // BUG: $285 + $75 = $360, tax $43.20, total $403.20
+    > 116 |     expect(await getTotal(page)).toBeCloseTo(347.20, 1);
+          |                                  ^
+      117 |   });
+      118 |
+      119 | });
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:116:34
+
+    Error Context: test-results/functionality-Pricing-—-ad-e9721-t-multiplied-by-night-count/error-context.md
+
+  2) tests/functionality.spec.ts:127:7 › Discounts — Plus membership › F-006: Plus membership gives 15% off (not 10%) 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoContain[2m([22m[32mexpected[39m[2m) // indexOf[22m
+
+    Expected substring: [32m"28.50"[39m
+    Received string:    [31m"−$19.00"[39m
+
+      132 |     // 15% of $190 = $28.50
+      133 |     const discountText = await page.locator('.summary-line.discount span:last-child').textContent();
+    > 134 |     expect(discountText).toContain('28.50');
+          |                          ^
+      135 |   });
+      136 |
+      137 |   test('F-007: Plus badge appears in header when toggle is active', async ({ page }) => {
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:134:26
+
+    Error Context: test-results/functionality-Discounts-—--646f3-ership-gives-15-off-not-10-/error-context.md
+
+  3) tests/functionality.spec.ts:177:7 › Discounts — Promo codes › F-010: WEEKEND10 is rejected on a weekday check-in 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).not.[22mtoHaveClass[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: getByTestId('coupon-status')
+    Expected pattern: not [32m/ok/[39m
+    Received string: [31m"coupon-status [7mok[27m"[39m
+    Timeout: 5000ms
+
+    Call log:
+    [2m  - Expect "not toHaveClass" with timeout 5000ms[22m
+    [2m  - waiting for getByTestId('coupon-status')[22m
+    [2m    14 × locator resolved to <div id="couponStatus" class="coupon-status ok" data-testid="coupon-status">Applied: 10% off weekend stays (Fri–Sun)</div>[22m
+    [2m       - unexpected value "coupon-status ok"[22m
+
+
+      186 |     await page.getByTestId('coupon-input').fill('WEEKEND10');
+      187 |     await page.getByTestId('apply-coupon').click();
+    > 188 |     await expect(page.getByTestId('coupon-status')).not.toHaveClass(/ok/);
+          |                                                         ^
+      189 |     await expect(page.getByText('Coupon WEEKEND10')).not.toBeVisible();
+      190 |   });
+      191 |
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:188:57
+
+    Error Context: test-results/functionality-Discounts-—--4b967-ected-on-a-weekday-check-in/error-context.md
+
+  4) tests/functionality.spec.ts:209:7 › Discounts — Stacking (correlational) › FC-001: Plus + SAVE15 — only the larger discount applies, never both 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeCloseTo[2m([22m[32mexpected[39m[2m, [22mprecision[2m)[22m
+
+    Expected: [32m180.88[39m
+    Received: [31m165.3[39m
+
+    Expected precision:    1
+    Expected difference: < [32m0.05[39m
+    Received difference:   [31m15.579999999999984[39m
+
+      221 |     // Post-discount: $161.50; tax: 12% × $161.50 = $19.38; total: $180.88
+      222 |     // BUG: Plus(10%) + SAVE15(15%) stacked = $47.50, tax on $190 = $22.80, total $165.30
+    > 223 |     expect(await getTotal(page)).toBeCloseTo(180.88, 1);
+          |                                  ^
+      224 |   });
+      225 |
+      226 |   test('FC-002: Plus + WEEKEND10 on a valid weekend — larger wins, no stacking', async ({ page }) => {
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:223:34
+
+    Error Context: test-results/functionality-Discounts-—--af5ca-discount-applies-never-both/error-context.md
+
+  5) tests/functionality.spec.ts:226:7 › Discounts — Stacking (correlational) › FC-002: Plus + WEEKEND10 on a valid weekend — larger wins, no stacking 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeCloseTo[2m([22m[32mexpected[39m[2m, [22mprecision[2m)[22m
+
+    Expected: [32m180.88[39m
+    Received: [31m174.8[39m
+
+    Expected precision:    1
+    Expected difference: < [32m0.05[39m
+    Received difference:   [31m6.079999999999984[39m
+
+      240 |     // Total: $161.50 + $19.38 tax = $180.88
+      241 |     // BUG: stacks 10% + 10% = $38 off, total $174.80
+    > 242 |     expect(await getTotal(page)).toBeCloseTo(180.88, 1);
+          |                                  ^
+      243 |   });
+      244 |
+      245 |   test('FC-003: WEEKEND10 applied on Fri — dates changed to weekday — coupon invalidated', async ({ page }) => {
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:242:34
+
+    Error Context: test-results/functionality-Discounts-—--56afe-d-—-larger-wins-no-stacking/error-context.md
+
+  6) tests/functionality.spec.ts:245:7 › Discounts — Stacking (correlational) › FC-003: WEEKEND10 applied on Fri — dates changed to weekday — coupon invalidated 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).not.[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator:  getByText('Coupon WEEKEND10')
+    Expected: not visible
+    Received: visible
+    Timeout:  5000ms
+
+    Call log:
+    [2m  - Expect "not toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByText('Coupon WEEKEND10')[22m
+    [2m    14 × locator resolved to <span>Coupon WEEKEND10</span>[22m
+    [2m       - unexpected value "visible"[22m
+
+
+      263 |
+      264 |     // Discount line for WEEKEND10 must disappear
+    > 265 |     await expect(page.getByText('Coupon WEEKEND10')).not.toBeVisible();
+          |                                                          ^
+      266 |   });
+      267 |
+      268 |   test('FC-004: Late checkout + 3-night stay — total fee is $25 flat, not $75', async ({ page }) => {
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:265:58
+
+    Error Context: test-results/functionality-Discounts-—--9ea11-eekday-—-coupon-invalidated/error-context.md
+
+  7) tests/functionality.spec.ts:268:7 › Discounts — Stacking (correlational) › FC-004: Late checkout + 3-night stay — total fee is $25 flat, not $75 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeCloseTo[2m([22m[32mexpected[39m[2m, [22mprecision[2m)[22m
+
+    Expected: [32m347.2[39m
+    Received: [31m403.2[39m
+
+    Expected precision:    1
+    Expected difference: < [32m0.05[39m
+    Received difference:   [31m56[39m
+
+      274 |     // Spec: $285 + $25 flat = $310, tax $37.20, total $347.20
+      275 |     // BUG: $285 + $75 = $360, tax $43.20, total $403.20
+    > 276 |     expect(await getTotal(page)).toBeCloseTo(347.20, 1);
+          |                                  ^
+      277 |     // Also assert the summary line shows $25.00, not $75.00
+      278 |     const lateRow = page.locator('.summary-line').filter({ hasText: 'Late checkout' });
+      279 |     const lateText = await lateRow.locator('span:last-child').textContent();
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:276:34
+
+    Error Context: test-results/functionality-Discounts-—--31c26-total-fee-is-25-flat-not-75/error-context.md
+
+  8) tests/functionality.spec.ts:283:7 › Discounts — Stacking (correlational) › FC-005: SAVE15 applied + Plus active — tax on post-discount base 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBeCloseTo[2m([22m[32mexpected[39m[2m, [22mprecision[2m)[22m
+
+    Expected: [32m19.38[39m
+    Received: [31m22.8[39m
+
+    Expected precision:    1
+    Expected difference: < [32m0.05[39m
+    Received difference:   [31m3.4200000000000017[39m
+
+      292 |     // Spec tax: 12% × $161.50 = $19.38
+      293 |     // BUG tax: 12% × $190 = $22.80
+    > 294 |     expect(await getTax(page)).toBeCloseTo(19.38, 1);
+          |                                ^
+      295 |     expect(await getTotal(page)).toBeCloseTo(180.88, 1);
+      296 |   });
+      297 |
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:294:32
+
+    Error Context: test-results/functionality-Discounts-—--7aef5-—-tax-on-post-discount-base/error-context.md
+
+  9) tests/functionality.spec.ts:298:7 › Discounts — Stacking (correlational) › FC-006: Booking confirmed — changing check-in does not alter the refund 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoContainText[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: locator('#refundInfo')
+    Expected substring: [32m"[7m50%[27m refund"[39m
+    Received string:    [31m"[7mFull[27m refund[7m available ($212.80).[27m"[39m
+    Timeout: 5000ms
+
+    Call log:
+    [2m  - Expect "toContainText" with timeout 5000ms[22m
+    [2m  - waiting for locator('#refundInfo')[22m
+    [2m    14 × locator resolved to <div id="refundInfo" class="refund-info">Full refund available ($212.80).</div>[22m
+    [2m       - unexpected value "Full refund available ($212.80)."[22m
+
+
+      318 |
+      319 |     // Refund must still reflect the ORIGINAL booking window (50%)
+    > 320 |     await expect(page.locator('#refundInfo')).toContainText('50% refund');
+          |                                               ^
+      321 |   });
+      322 |
+      323 | });
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:320:47
+
+    Error Context: test-results/functionality-Discounts-—--f420d-n-does-not-alter-the-refund/error-context.md
+
+  10) tests/functionality.spec.ts:346:7 › Date validation › F-013: Booking blocked when check-in is today 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).not.[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator:  getByTestId('confirmation')
+    Expected: not visible
+    Received: visible
+    Timeout:  5000ms
+
+    Call log:
+    [2m  - Expect "not toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByTestId('confirmation')[22m
+    [2m    14 × locator resolved to <div id="confirmation" class="confirmation show" data-testid="confirmation">…</div>[22m
+    [2m       - unexpected value "visible"[22m
+
+
+      354 |     await page.getByTestId('select-cozy').click();
+      355 |     await page.getByTestId('book-btn').click();
+    > 356 |     await expect(page.getByTestId('confirmation')).not.toBeVisible();
+          |                                                        ^
+      357 |   });
+      358 |
+      359 |   test('F-014: Booking blocked when check-in is in the past', async ({ page }) => {
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:356:56
+
+    Error Context: test-results/functionality-Date-validat-4e966-cked-when-check-in-is-today/error-context.md
+
+  11) tests/functionality.spec.ts:359:7 › Date validation › F-014: Booking blocked when check-in is in the past 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).not.[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator:  getByTestId('confirmation')
+    Expected: not visible
+    Received: visible
+    Timeout:  5000ms
+
+    Call log:
+    [2m  - Expect "not toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByTestId('confirmation')[22m
+    [2m    14 × locator resolved to <div id="confirmation" class="confirmation show" data-testid="confirmation">…</div>[22m
+    [2m       - unexpected value "visible"[22m
+
+
+      366 |     await page.getByTestId('select-cozy').click();
+      367 |     await page.getByTestId('book-btn').click();
+    > 368 |     await expect(page.getByTestId('confirmation')).not.toBeVisible();
+          |                                                        ^
+      369 |   });
+      370 |
+      371 |   test('F-015: Booking blocked when check-out is on or before check-in', async ({ page }) => {
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:368:56
+
+    Error Context: test-results/functionality-Date-validat-a9b2b-hen-check-in-is-in-the-past/error-context.md
+
+  12) tests/functionality.spec.ts:371:7 › Date validation › F-015: Booking blocked when check-out is on or before check-in 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).not.[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator:  getByTestId('confirmation')
+    Expected: not visible
+    Received: visible
+    Timeout:  5000ms
+
+    Call log:
+    [2m  - Expect "not toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByTestId('confirmation')[22m
+    [2m    14 × locator resolved to <div id="confirmation" class="confirmation show" data-testid="confirmation">…</div>[22m
+    [2m       - unexpected value "visible"[22m
+
+
+      380 |     await page.getByTestId('select-cozy').click();
+      381 |     await page.getByTestId('book-btn').click();
+    > 382 |     await expect(page.getByTestId('confirmation')).not.toBeVisible();
+          |                                                        ^
+      383 |   });
+      384 |
+      385 |   test('F-016: Booking blocked when stay exceeds 30 nights', async ({ page }) => {
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:382:56
+
+    Error Context: test-results/functionality-Date-validat-f4cff-ut-is-on-or-before-check-in/error-context.md
+
+  13) tests/functionality.spec.ts:385:7 › Date validation › F-016: Booking blocked when stay exceeds 30 nights 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).not.[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator:  getByTestId('confirmation')
+    Expected: not visible
+    Received: visible
+    Timeout:  5000ms
+
+    Call log:
+    [2m  - Expect "not toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByTestId('confirmation')[22m
+    [2m    14 × locator resolved to <div id="confirmation" class="confirmation show" data-testid="confirmation">…</div>[22m
+    [2m       - unexpected value "visible"[22m
+
+
+      392 |     await page.getByTestId('select-cozy').click();
+      393 |     await page.getByTestId('book-btn').click();
+    > 394 |     await expect(page.getByTestId('confirmation')).not.toBeVisible();
+          |                                                        ^
+      395 |   });
+      396 |
+      397 | });
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:394:56
+
+    Error Context: test-results/functionality-Date-validat-fa511-when-stay-exceeds-30-nights/error-context.md
+
+  14) tests/functionality.spec.ts:405:7 › Booking and cancellation › F-017: Booking blocked when guest count exceeds room capacity 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).not.[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator:  getByTestId('confirmation')
+    Expected: not visible
+    Received: visible
+    Timeout:  5000ms
+
+    Call log:
+    [2m  - Expect "not toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for getByTestId('confirmation')[22m
+    [2m    14 × locator resolved to <div id="confirmation" class="confirmation show" data-testid="confirmation">…</div>[22m
+    [2m       - unexpected value "visible"[22m
+
+
+      414 |     await page.getByTestId('select-cozy').click(); // max 2 guests
+      415 |     await page.getByTestId('book-btn').click();
+    > 416 |     await expect(page.getByTestId('confirmation')).not.toBeVisible();
+          |                                                        ^
+      417 |   });
+      418 |
+      419 |   test('F-018: Successful booking shows confirmation code in BN-XXXXXX format', async ({ page }) => {
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:416:56
+
+    Error Context: test-results/functionality-Booking-and--d5fa0-count-exceeds-room-capacity/error-context.md
+
+  15) tests/functionality.spec.ts:428:7 › Booking and cancellation › F-019: Free cancellation at >48h before check-in yields full refund 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoContainText[2m([22m[32mexpected[39m[2m)[22m failed
+
+    Locator: locator('#refundInfo')
+    Expected substring: [32m"Full refund"[39m
+    Received string:    [31m"Late cancellation — 50% refund ($106.40)."[39m
+    Timeout: 5000ms
+
+    Call log:
+    [2m  - Expect "toContainText" with timeout 5000ms[22m
+    [2m  - waiting for locator('#refundInfo')[22m
+    [2m    14 × locator resolved to <div id="refundInfo" class="refund-info">Late cancellation — 50% refund ($106.40).</div>[22m
+    [2m       - unexpected value "Late cancellation — 50% refund ($106.40)."[22m
+
+
+      441 |
+      442 |     // 50h > 48h (spec) → Full refund; but 50h < 72h (code) → Late cancellation
+    > 443 |     await expect(page.locator('#refundInfo')).toContainText('Full refund');
+          |                                               ^
+      444 |   });
+      445 |
+      446 |   test('F-020: Late cancellation at ≤48h before check-in yields 50% refund', async ({ page }) => {
+        at /Users/carlosbrixner/Documents/Claude/Projects/Reto 2/Reto2_Carlos/tests/functionality.spec.ts:443:47
+
+    Error Context: test-results/functionality-Booking-and--89e87-check-in-yields-full-refund/error-context.md
+
+  15 failed
+    tests/functionality.spec.ts:109:7 › Pricing — add-ons › F-005: Late checkout is a $25 flat fee — not multiplied by night count 
+    tests/functionality.spec.ts:127:7 › Discounts — Plus membership › F-006: Plus membership gives 15% off (not 10%) 
+    tests/functionality.spec.ts:177:7 › Discounts — Promo codes › F-010: WEEKEND10 is rejected on a weekday check-in 
+    tests/functionality.spec.ts:209:7 › Discounts — Stacking (correlational) › FC-001: Plus + SAVE15 — only the larger discount applies, never both 
+    tests/functionality.spec.ts:226:7 › Discounts — Stacking (correlational) › FC-002: Plus + WEEKEND10 on a valid weekend — larger wins, no stacking 
+    tests/functionality.spec.ts:245:7 › Discounts — Stacking (correlational) › FC-003: WEEKEND10 applied on Fri — dates changed to weekday — coupon invalidated 
+    tests/functionality.spec.ts:268:7 › Discounts — Stacking (correlational) › FC-004: Late checkout + 3-night stay — total fee is $25 flat, not $75 
+    tests/functionality.spec.ts:283:7 › Discounts — Stacking (correlational) › FC-005: SAVE15 applied + Plus active — tax on post-discount base 
+    tests/functionality.spec.ts:298:7 › Discounts — Stacking (correlational) › FC-006: Booking confirmed — changing check-in does not alter the refund 
+    tests/functionality.spec.ts:346:7 › Date validation › F-013: Booking blocked when check-in is today 
+    tests/functionality.spec.ts:359:7 › Date validation › F-014: Booking blocked when check-in is in the past 
+    tests/functionality.spec.ts:371:7 › Date validation › F-015: Booking blocked when check-out is on or before check-in 
+    tests/functionality.spec.ts:385:7 › Date validation › F-016: Booking blocked when stay exceeds 30 nights 
+    tests/functionality.spec.ts:405:7 › Booking and cancellation › F-017: Booking blocked when guest count exceeds room capacity 
+    tests/functionality.spec.ts:428:7 › Booking and cancellation › F-019: Free cancellation at >48h before check-in yields full refund 
+  35 passed (1.1m)

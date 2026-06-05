@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Playwright output
+test-results/
+playwright-report/
+
+# macOS
+.DS_Store
+
+# Claude Code internals
+CLAUDE.md
+skills/
+.claude/
