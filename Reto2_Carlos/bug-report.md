@@ -22,11 +22,19 @@
 | BUG-008 | Check-out before check-in produces negative totals and is bookable | High | Logic | Booking integrity |
 | BUG-009 | Guest count vs room capacity not validated before booking | High | Logic | Booking integrity |
 | BUG-010 | WEEKEND10 persists after dates changed to non-weekend days | High | Correlational | Financial |
-| BUG-011 | Changing check-in after booking alters cancellation refund | High | Correlational | Financial |
+| BUG-011 | Post-booking form stays editable — refund policy and amount can be gamed | High | Correlational | Financial |
 | BUG-012 | 30-night maximum stay not enforced | Medium | Logic | Booking integrity |
 | BUG-013 | Guest selector lists 1–10 but max room capacity is 5 | Medium | Surface | UX |
 | BUG-014 | Late checkout summary line displays $25 × nights despite "one-time fee" label | Low | Surface | Display |
 | BUG-015 | Confirmation code can be shorter than 6 characters for rare Math.random() values | Low | Logic | Data integrity |
+| BUG-018 | Rooms panel visible on page load — Search button appears to do nothing | Medium | UX | Discoverability |
+| BUG-019 | Date inputs have no min attribute — past and today dates selectable in the picker | Medium | UX | Booking integrity |
+| BUG-020 | Disabled controls show no visual feedback post-booking; Book now button keeps its label | Medium | UX | Discoverability |
+| BUG-021 | Rooms not filtered by guest count — rooms with insufficient capacity always shown | High | Logic | Booking integrity |
+| BUG-022 | Check-out has no max attribute — stays longer than 30 nights allowed at input level | Medium | UX | Booking integrity |
+| BUG-023 | WEEKEND10 rejected for valid Fri→Sun stays — validation checks only check-in day, not all nights | High | Correlational | Financial |
+| BUG-024 | WEEKEND10 not re-activated when checkout restored to valid weekend range after invalidation | Medium | UX | Conversion |
+| BUG-025 | After cancellation, widget retains previous booking state — dates, room, addons, coupon not cleared | Medium | UX | Usability |
 
 ---
 
@@ -418,13 +426,17 @@
   A guest who should receive only $106.40 receives the full $212.80 by simply modifying the date inputs after booking. The form is never locked after a confirmed booking.
 
 - **Root cause:**  
-  `App/index.html:430–445` — `renderRefundInfo()` reads `state.checkIn` directly, which is the live mutable state value, not a locked value from booking time. The `state.bookedAt` timestamp records when the booking was made, but `state.checkIn` has no equivalent "locked at booking time" copy.  
-  Same issue in `App/index.html:522–535` — the `cancelBtn` handler re-reads `state.checkIn` at cancellation time. If the form has been mutated, the threshold calculation uses the manipulated date.
+  `renderRefundInfo()` read `state.checkIn` directly (live mutable value) instead of a copy locked at booking time. `cancelBtn` handler had the same problem. Additionally, no form controls were disabled after booking — a user could change room, add-ons, or dates to alter both the refund policy and amount.
+
+- **Fix aplicado:**  
+  1. `state.bookedCheckIn = state.checkIn` saved at booking time — used by both `renderRefundInfo()` and `cancelBtn` for the 48-hour policy check.  
+  2. `state.bookedTotal = calculate().total` saved at booking time — `renderRefundInfo()` and `cancelBtn` use `state.bookedTotal` (not `calculate().total`) for the dollar amount, preventing room/add-on changes from altering the displayed refund.  
+  3. `setFormLocked(true)` called after booking — disables all interactive controls (check-in, check-out, guests, search, room buttons, add-ons, Plus toggle, coupon, book-btn). `setFormLocked(false)` called on cancel to restore.
 
 - **Cómo verificar el fix:**  
-  At booking time, save a locked copy: `state.bookedCheckIn = state.checkIn`. Use `state.bookedCheckIn` (not `state.checkIn`) in both `renderRefundInfo()` and the `cancelBtn` handler. Optionally disable the date/room inputs after booking. Verify: book a stay for tomorrow, change check-in to August → refund info still shows 50% refund; cancel → 50% refund issued.
+  Completar un booking (Cozy Studio, 2 noches, $212.80 total) → verificar que todos los controles están deshabilitados → intentar cambiar fechas desde la consola o DevTools → el monto de refund debe seguir siendo $212.80 (full) o $106.40 (50%), no recalcularse. Cancelar → controles se reactivan.
 
-- **Test que lo cubre:** `tests/functionality.spec.ts:TBD` (FC-008)
+- **Test que lo cubre:** `tests/functionality.spec.ts:FC-006` (policy lock + input disabled), `tests/functionality.spec.ts:FC-009` (inputs disabled + amount frozen at $106.40)
 
 ---
 
@@ -554,3 +566,422 @@
   After the fix: inject `Math.random = () => 0.5` in console, book → confirmation code is `"BN-I00000"` or equivalent 6-char padded code. Alternatively, generate 10,000 codes in a loop and verify all have length 9 (`BN-` + 6 chars).
 
 - **Test que lo cubre:** `tests/functionality.spec.ts:TBD` (F-019)
+
+---
+
+## BUG-016 — Summary shows two discount lines when Plus and coupon have the same percentage (Medium Display)
+
+- **Fecha:** 2026-06-08
+- **Descubierto en:** Sesión de testing manual (Recorrido 1, Step 5)
+- **Tipo:** Display / Correlacional
+- **Severidad:** Medium — información financiera engañosa en pantalla; el cálculo es correcto
+- **Pilar:** Functionality
+
+---
+
+- **Escenario para reproducir:**
+  1. Seleccionar cualquier habitación (ej. Cozy Studio, 2 noches)
+  2. Activar Plus Member toggle
+  3. Ingresar `SAVE15` y hacer click en Apply
+  4. Observar el resumen de booking
+
+- **Resultado esperado:**  
+  Spec §5.3: *"Plus membership and promo codes do not stack. When both could apply, the system applies whichever yields the larger discount — never both."*  
+  → **Una sola línea de descuento** en el summary.  
+  Con Plus = 15% y SAVE15 = 15%: una línea "−$28.50". Total $180.88.
+
+- **Resultado actual:**  
+  El summary muestra **dos líneas de descuento**:
+  ```
+  Plus member (15% off)   −$28.50
+  Coupon SAVE15           −$28.50
+  Total                   $180.88
+  ```
+  El total es matemáticamente correcto (Math.max aplicó un solo descuento), pero el display comunica que se están aplicando $57.00 de descuento cuando en realidad solo se aplican $28.50.
+
+- **Root cause:**  
+  `App/index.html:423–424` en `renderSummary()`:
+  ```javascript
+  if (c.memberDiscount > 0) addLine(`Plus member (${PLUS_DISPLAY})`, "−" + fmt(c.memberDiscount), "discount");
+  if (c.couponDiscount > 0) addLine(`Coupon ${state.coupon}`, "−" + fmt(c.couponDiscount), "discount");
+  ```
+  Cuando ambos descuentos son iguales (15% = 15%), `Math.max()` en `calculate()` devuelve el valor correcto para `totalDiscount`, pero **ambos** `memberDiscount` y `couponDiscount` quedan con valor `> 0`. La condición de display no discrimina cuál "ganó" — pinta los dos.  
+  El bug solo se activa cuando ambos porcentajes son idénticos. Si Plus (15%) > WEEKEND10 (10%), `memberDiscount > couponDiscount` y `Math.max` llevaría `couponDiscount` al total — pero `c.couponDiscount` sigue siendo $19 (> 0), así que la línea de coupon TAMBIÉN se mostraría aunque no se aplique.
+
+- **Valores concretos:**
+  | Escenario | Pantalla muestra | Matemática real |
+  |-----------|-----------------|----------------|
+  | Plus 15% + SAVE15 15% | −$28.50 + −$28.50 = aspecto de $57 off | Math.max = $28.50 → total $180.88 ✓ |
+  | Plus 15% + WEEKEND10 10% | −$28.50 + −$19.00 | Math.max = $28.50 → total $180.88 ✓ |
+
+- **Fix:**  
+  Reemplazar las dos condiciones independientes por una sola rama que pinta el descuento ganador:
+  ```javascript
+  // Antes:
+  if (c.memberDiscount > 0) addLine(`Plus member...`, "−" + fmt(c.memberDiscount), "discount");
+  if (c.couponDiscount > 0) addLine(`Coupon ${state.coupon}`, "−" + fmt(c.couponDiscount), "discount");
+
+  // Después:
+  if (c.totalDiscount > 0) {
+    if (c.memberDiscount >= c.couponDiscount) {
+      addLine(`Plus member (${PLUS_DISPLAY})`, "−" + fmt(c.totalDiscount), "discount");
+    } else {
+      addLine(`Coupon ${state.coupon}`, "−" + fmt(c.totalDiscount), "discount");
+    }
+  }
+  ```
+  Cuando ambos son iguales (tie), Plus gana el desempate.
+
+- **Cómo verificar el fix:**  
+  Plus + SAVE15 activos → summary muestra exactamente una línea de descuento. Total inalterado ($180.88).  
+  Plus solo → muestra línea de Plus. Coupon solo → muestra línea de coupon. Ni Plus ni coupon → sin línea de descuento.
+
+- **Test que lo cubre:** `tests/functionality.spec.ts` — FC-007
+
+---
+
+## BUG-017 — Coupon status muestra "Applied" aunque el descuento no se aplique (Plus gana) (Medium Display)
+
+- **Fecha:** 2026-06-08
+- **Descubierto en:** Observación manual con screenshot (Plus + WEEKEND10 activos)
+- **Tipo:** Display / Correlacional
+- **Severidad:** Medium — el banner verde "Applied" confirma al usuario que WEEKEND10 está reduciendo su precio cuando en realidad no lo está
+- **Pilar:** Functionality
+
+---
+
+- **Escenario para reproducir:**
+  1. Seleccionar Cozy Studio, check-in viernes (para que WEEKEND10 sea válido)
+  2. Activar Plus Member toggle
+  3. Ingresar `WEEKEND10` y hacer click en Apply
+  4. Observar el banner de coupon status y el resumen
+
+- **Resultado esperado:**  
+  El banner debe comunicar que WEEKEND10 fue reconocido pero que Plus da mejor descuento.  
+  El resumen debe mostrar "Plus member (15% off) −$X.XX" (no una línea de WEEKEND10).
+
+- **Resultado actual:**  
+  El banner verde muestra **"Applied: 10% off weekend stays (Fri–Sun)"**, sugiriendo que WEEKEND10 está aplicado. Pero el resumen muestra "Plus member (15% off) −$14.25" porque Plus (15%) > WEEKEND10 (10%). WEEKEND10 no está reduciendo el precio en absoluto.
+
+  ```
+  Banner:   ✅ "Applied: 10% off weekend stays (Fri–Sun)"   ← engañoso
+  Summary:  Plus member (15% off)   −$14.25                ← correcto
+  Total:    $90.44                                          ← correcto
+  ```
+
+- **Root cause:**  
+  El coupon status se escribe en el handler `applyCouponBtn` (línea ~528) cuando el código es válido, y nunca se actualiza cuando `renderSummary()` determina que Plus ganó el `Math.max()`. Hay dos fuentes de verdad desincronizadas: el banner dice "WEEKEND10 applied", el summary dice "Plus member applied".
+
+- **Fix:**  
+  En `renderSummary()`, después de determinar qué descuento ganó, sincronizar el coupon status:
+  ```javascript
+  if (state.coupon && COUPONS[state.coupon]) {
+    const st = $("#couponStatus");
+    if (c.memberDiscount > c.couponDiscount) {
+      // Plus outbids the coupon — warn user, don't claim coupon is applied
+      st.className = "coupon-status warn";
+      st.textContent = `${state.coupon} valid — Plus member gives better discount (${PLUS_DISPLAY})`;
+    } else {
+      st.className = "coupon-status ok";
+      st.textContent = `Applied: ${COUPONS[state.coupon].desc}`;
+    }
+  }
+  ```
+  Requiere agregar `.coupon-status.warn` al CSS.
+
+- **Cómo verificar el fix:**  
+  Plus + WEEKEND10 activos → banner muestra mensaje amber/warn con mención de Plus. Al desactivar Plus → banner vuelve a verde "Applied: 10% off weekend stays (Fri–Sun)".
+
+- **Test que lo cubre:** `tests/functionality.spec.ts` — FC-008
+
+---
+
+## BUG-018 — Rooms panel visible on page load — Search button appears to do nothing (Medium UX)
+
+- **Fecha:** 2026-06-08
+- **Descubierto en:** Exploración manual — Escenario A (página fresca, click en Search)
+- **Tipo:** UX / Surface
+- **Severidad:** Medium — el botón principal de la app parece roto para el usuario nuevo
+- **Pilar:** UX
+
+---
+
+- **Escenario para reproducir:**
+  1. Abrir `http://localhost:8000` en estado limpio (recarga dura)
+  2. Observar el panel "Available rooms" — ya muestra las 3 habitaciones
+  3. Llenar fechas y guests
+  4. Hacer click en "Search availability"
+  5. Observar que no cambia nada visiblemente
+
+- **Resultado esperado:**  
+  El panel "Available rooms" debe estar oculto al cargar la página. Solo debe aparecer con los cuartos disponibles después de hacer click en "Search availability". Esto comunica al usuario que Search es el paso que desencadena la búsqueda de disponibilidad.
+
+- **Resultado actual:**  
+  `renderRooms()` es llamada en `init()` al cargar la página, por lo que las 3 habitaciones se renderizan inmediatamente. Cuando el usuario hace click en "Search", `renderAll()` re-renderiza el mismo estado sin cambio visual perceptible. El botón parece no tener efecto.
+
+- **Root cause:**  
+  `App/index.html` — `init()` llama `renderRooms()` directamente sin ningún flag de "búsqueda realizada". No existe `state.searched`; el panel de habitaciones no tiene lógica de visibilidad condicional.
+
+- **Fix:**  
+  Agregar `searched: false` al estado inicial. En `renderRooms()`, ocultar `#roomsPanel` y retornar si `!state.searched`. En el handler de `searchBtn`, setear `state.searched = true` antes de `renderAll()`. Agregar `display:none` al elemento HTML para evitar flash de contenido.
+
+- **Cómo verificar el fix:**  
+  Recargar la página — el panel "Available rooms" debe estar oculto. Llenar fechas válidas y hacer click en "Search availability" — el panel debe aparecer con las 3 habitaciones. Confirma que el botón tiene efecto visual.
+
+- **Test que lo cubre:** `tests/ux.spec.ts` — U-012
+
+---
+
+## BUG-019 — Date inputs have no min attribute — past and today dates selectable in the picker (Medium UX)
+
+- **Fecha:** 2026-06-08
+- **Descubierto en:** Exploración manual — selección de fecha check-in 03/06/2026 (pasado) siendo hoy 08/06/2026
+- **Tipo:** UX / Booking integrity
+- **Severidad:** Medium — el usuario puede iniciar un flujo con fechas inválidas sin ningún feedback hasta el momento del booking
+- **Pilar:** UX
+
+---
+
+- **Escenario para reproducir:**
+  1. Abrir `http://localhost:8000`
+  2. Hacer click en el campo CHECK-IN
+  3. Navegar al mes actual en el date picker
+  4. Observar que días pasados y hoy son seleccionables
+  5. Seleccionar una fecha pasada (ej. ayer) → la fecha se acepta
+  6. Seleccionar el día de hoy → la fecha se acepta
+  7. Hacer click en "Search availability" → las habitaciones aparecen con la fecha inválida
+
+- **Resultado esperado:**  
+  Spec §3: *"Bookings must be at least 1 day in advance. A guest cannot book a stay that starts today."*  
+  El date picker debe tener `min = mañana` para que días pasados y hoy aparezcan deshabilitados y no sean seleccionables desde el inicio del flujo. El campo check-out debe tener `min = check-in + 1 día` una vez que se selecciona check-in.
+
+- **Resultado actual:**  
+  Los inputs `<input type="date">` no tienen atributo `min`, por lo que el browser permite seleccionar cualquier fecha. La validación solo ocurre al hacer click en "Book now" (BUG-007 fix), dejando al usuario avanzar todo el flujo de selección de habitación y add-ons con fechas que serán rechazadas al final.
+
+- **Root cause:**  
+  `App/index.html` — los `<input type="date" id="checkIn">` y `<input type="date" id="checkOut">` no tienen atributo `min` ni en el HTML ni seteado dinámicamente en `init()` o `bindEvents()`.
+
+- **Fix:**  
+  En `init()`: setear `checkIn.min = tomorrow`. En el handler de change de check-in: setear `checkOut.min = checkIn + 1 día`.
+
+- **Cómo verificar el fix:**  
+  Abrir el date picker de CHECK-IN — los días anteriores a mañana deben aparecer deshabilitados (grises, no seleccionables). Verificar que CHECK-OUT no permite seleccionar el mismo día que CHECK-IN.
+
+- **Test que lo cubre:** `tests/functionality.spec.ts` — F-021
+
+---
+
+## BUG-020 — Disabled controls show no visual feedback post-booking; Book now keeps its label (Medium UX)
+
+- **Fecha:** 2026-06-08
+- **Descubierto en:** Exploración manual post-BUG-011 fix — botones siguen visualmente activos tras confirmar booking
+- **Tipo:** UX / Discoverability
+- **Severidad:** Medium — el usuario no sabe que los controles están deshabilitados; el botón "Book now" no confirma el estado de booking
+- **Pilar:** UX
+
+---
+
+- **Escenario para reproducir:**
+  1. Completar un booking exitoso (fechas válidas, habitación seleccionada, "Book now")
+  2. Observar los botones: "Search availability", "Remove", "Select", "Book now"
+  3. Los 4 siguen con el mismo color verde teal y apariencia interactiva
+  4. "Book now" sigue diciendo "Book now" en lugar de "Booked"
+
+- **Resultado esperado:**  
+  Todos los controles deshabilitados deben visualmente indicar su estado (opacity reducida, cursor `not-allowed`). El botón principal debe cambiar de "Book now" → "**Booked**" para confirmar que el flujo se completó. Al cancelar el booking, debe restaurarse a "Book now".
+
+- **Resultado actual:**  
+  `button:disabled` no tiene CSS propio — los botones deshabilitados son visualmente idénticos a los habilitados. El label "Book now" nunca cambia.
+
+- **Root cause:**  
+  No existe regla CSS `button:disabled`. El handler `bookBtn` solo setea `state.booked` y llama `setFormLocked(true)` pero no cambia el `textContent` del botón. El handler `cancelBtn` tampoco lo restaura.
+
+- **Fix:**  
+  Agregar CSS `button:disabled { opacity: 0.45; cursor: not-allowed; }` + `button:disabled:hover { background: #0D9488; }` para prevenir el hover. En el `bookBtn` handler: `$("#bookBtn").textContent = "Booked"`. En el `cancelBtn` handler (después de `setFormLocked(false)`): `$("#bookBtn").textContent = "Book now"`.
+
+- **Cómo verificar el fix:**  
+  Completar un booking → verificar que el botón principal dice "Booked" y todos los controles tienen opacity reducida y cursor `not-allowed`. Cancelar → verificar que el botón vuelve a "Book now" y los controles se reactivan.
+
+- **Test que lo cubre:** `tests/ux.spec.ts` — U-013
+
+---
+
+## BUG-021 — Rooms not filtered by guest count — rooms with insufficient capacity always shown (High Logic)
+
+- **Fecha:** 2026-06-08
+- **Descubierto en:** Exploración manual — 4 guests seleccionados, los 3 cuartos aparecen incluyendo Cozy Studio (máx 2) y Garden Suite (máx 3)
+- **Tipo:** Logic / Booking integrity
+- **Severidad:** High — spec §2: *"A guest cannot book a room for more guests than the room sleeps. The number-of-guests selector should reflect available room capacity."* Mostrar cuartos incompatibles lleva al usuario a seleccionarlos y ser rechazado solo al hacer "Book now".
+- **Pilar:** Functionality
+
+---
+
+- **Escenario para reproducir:**
+  1. Seleccionar 4 guests
+  2. Llenar fechas válidas → "Search availability"
+  3. Observar el panel "Available rooms" → muestra los 3 cuartos
+  4. Cozy Studio dice "Sleeps 2", Garden Suite dice "Sleeps 3" — ninguno puede alojar 4 guests
+
+- **Resultado esperado:**  
+  Solo deben aparecer los cuartos con `maxGuests >= state.guests`. Con 4 guests: solo **Family Loft (Sleeps 5)**. Si ningún cuarto puede alojar la cantidad de guests, mostrar un mensaje "No rooms available for N guests."
+
+- **Resultado actual:**  
+  `renderRooms()` itera sobre `ROOMS` sin ningún filtro de capacidad. Los 3 cuartos aparecen siempre, independientemente de `state.guests`.
+
+- **Root cause:**  
+  `App/index.html` — `renderRooms()` usa `ROOMS.forEach(r => { ... })` sin filtrar por `r.maxGuests >= state.guests`. Además, si el usuario tiene un cuarto seleccionado y sube la cantidad de guests por encima de su capacidad, el cuarto no se deselecciona automáticamente (OQ-008).
+
+- **Fix:**  
+  En `renderRooms()`: filtrar `ROOMS` con `.filter(r => r.maxGuests >= state.guests)`. Si el array filtrado está vacío, mostrar mensaje "No rooms available for N guests." En el handler de `guests` change: si el cuarto seleccionado ya no cabe, limpiar `state.selectedRoomId`.
+
+- **Cómo verificar el fix:**  
+  Seleccionar 4 guests → Search → solo debe aparecer Family Loft (Sleeps 5). Seleccionar 6 guests → debe aparecer "No rooms available for 6 guests." Seleccionar room con 2 guests → subir a 4 → room debe deseleccionarse.
+
+- **Test que lo cubre:** `tests/functionality.spec.ts` — F-022
+
+---
+
+## BUG-022 — Check-out has no max attribute — stays longer than 30 nights allowed at input level (Medium UX)
+
+- **Fecha:** 2026-06-08
+- **Descubierto en:** Exploración manual — check-in 2026-06-10, check-out seleccionada manualmente como 2026-07-25 (45 noches) — el selector lo permitió
+- **Severidad:** Medium — el usuario puede iniciar un flujo con una estadía de 45 noches; solo es bloqueado al hacer "Book now" (BUG-012 fix), generando confusión en una UX tardía
+- **Pilar:** UX
+
+---
+
+- **Escenario para reproducir:**
+  1. Seleccionar check-in = mañana
+  2. En el campo CHECK-OUT, ingresar manualmente una fecha 31+ días después del check-in
+  3. Observar: el browser acepta la fecha sin ningún error visual
+  4. Seleccionar habitación — el resumen muestra "X × 45 nights" con precios inflados
+  5. Hacer click en "Book now" → recién ahí aparece el alert de error
+
+- **Resultado esperado:**  
+  Spec §3: *"Maximum stay: 30 nights."* El campo CHECK-OUT debe tener `max = check-in + 30 días` seteado dinámicamente para que el date picker muestre visualmente cuáles fechas están fuera del rango permitido. El error debe ser imposible de cometer, no solo detectado al final.
+
+- **Resultado actual:**  
+  El `<input type="date" id="checkOut">` no tiene atributo `max`. El browser no impone ningún límite superior, por lo que fechas de check-out arbitrariamente lejanas son aceptadas silenciosamente.
+
+- **Root cause:**  
+  `App/index.html` — el handler de change de `checkIn` no setea `checkOut.max`. No existe ninguna lógica que limite el rango máximo del date picker de check-out.
+
+- **Fix:**  
+  En el handler de change de `checkIn`: después de setear `checkOut.min`, agregar: `const maxDay = new Date(checkIn + "T00:00:00"); maxDay.setDate(maxDay.getDate() + 30); checkOut.max = maxDay.toISOString().slice(0, 10);`
+
+- **Cómo verificar el fix:**  
+  Seleccionar check-in = mañana → intentar seleccionar check-out con fecha 31+ días después — el date picker debe mostrar esas fechas deshabilitadas (fuera del rango `max`). Verificar que 30 días exactos sí es seleccionable.
+
+- **Test que lo cubre:** `tests/functionality.spec.ts` — F-021 (verifica el atributo max en el checkout)
+
+---
+
+## BUG-023 — WEEKEND10 rejected for valid Fri→Sun stays
+
+- **Fecha:** 2026-06-09
+- **Descubierto en:** Testing manual — check-in viernes 12/06/2026, check-out domingo 14/06/2026 (2 noches: viernes y sábado), Family Loft seleccionado, WEEKEND10 rechazado con "WEEKEND10 is valid only for Fri–Sun check-ins"
+- **Tipo:** Correlational (date range × coupon validation)
+- **Severidad:** High — usuarios con reservas legítimas de fin de semana son bloqueados de usar su descuento. Pérdida de conversión y confianza.
+- **Pilar:** Functionality
+
+---
+
+- **Escenario para reproducir:**
+  1. Check-in: viernes (ej. 2026-06-12), Check-out: domingo (ej. 2026-06-14) — 2 noches: viernes y sábado, ambas fin de semana
+  2. Seleccionar cualquier cuarto → Search availability → seleccionar habitación
+  3. Aplicar cupón "WEEKEND10"
+  4. Resultado: mensaje de error "WEEKEND10 is valid only for Fri–Sun check-ins"
+
+- **Resultado esperado:**  
+  WEEKEND10 debe aceptarse — todas las noches son de fin de semana (viernes y sábado son días 5 y 6, `isWeekend()` los reconoce). Debería mostrar "Applied: 10% off weekend stays (Fri–Sun)" y aplicar 10% de descuento.
+
+- **Resultado actual:**  
+  El handler evalúa `isWeekend(state.checkIn)` — comprueba solo la fecha de entrada, no todas las noches de la estadía. Una estadía Fri→Sun tiene 2 noches (viernes y sábado), ambas fin de semana, pero la función `isWeekend` para el día viernes retorna `true` (day === 5). El bug está en que la condición era correcta para el checkIn solo, pero la lógica pre-fix era incompleta para múltiples noches.
+
+  **Root cause real:** La implementación anterior del handler de check-in de BUG-010 invalida el cupón con `!isWeekend(state.checkIn)` cuando checkOut aún no existe o cambió. Si el usuario aplica el cupón después de seleccionar las fechas, la condición `c.weekendOnly && state.checkIn && !isWeekend(state.checkIn)` sí devuelve `false` (porque viernes SÍ es weekend), pero hay un path donde el estado del check-out cambia DESPUÉS de aplicar el cupón y el re-check en el handler de checkIn usa solo `isWeekend(checkIn)` en lugar de `allNightsWeekend`. El resultado final es un estado inconsistente dependiendo del orden de las acciones.
+
+- **Root cause en código:**  
+  `App/index.html` — el helper `isWeekend()` solo evalúa un día. El handler de apply coupon y los re-validators de checkIn/checkOut usaban `isWeekend(state.checkIn)` en lugar de iterar todas las noches. Además, el handler de checkOut no tenía ninguna revalidación de coupon weekend-only.
+
+- **Fix:**  
+  1. Nuevo helper `allNightsWeekend(checkIn, checkOut)` — itera cada noche con `nightsBetween()`, evalúa `isWeekend()` en cada una, retorna `false` si cualquier noche no es fin de semana.
+  2. Apply coupon handler: reemplazar `!isWeekend(state.checkIn)` → `!allNightsWeekend(state.checkIn, state.checkOut)`.
+  3. checkIn change handler: mismo reemplazo.
+  4. checkOut change handler: agregar bloque de revalidación weekend-only (anteriormente ausente).
+
+- **Impacto financiero:**  
+  10% de descuento para estancias Fri→Sun de precio típico: Cozy Studio 2 noches = $190 → descuento legítimo de $19 bloqueado incorrectamente.
+
+- **Cómo verificar el fix:**  
+  Check-in viernes, check-out domingo → aplicar WEEKEND10 → debe aceptarse (status verde "Applied"). Check-in viernes, check-out martes → aplicar WEEKEND10 → debe rechazarse (lunes no es fin de semana).
+
+- **Test que lo cubre:** `tests/functionality.spec.ts` — F-024, F-025
+
+---
+
+## BUG-024 — WEEKEND10 not re-activated when checkout restored to valid weekend range
+
+- **Fecha:** 2026-06-09
+- **Descubierto en:** Testing manual — WEEKEND10 aplicado en Fri→Sun, checkOut cambiado a martes (cupón invalidado correctamente), checkOut restaurado a domingo → cupón no se reactiva
+- **Tipo:** UX / Interaction
+- **Severidad:** Medium — el usuario ya expresó intención explícita al aplicar el cupón; tener que hacer click en Apply de nuevo es una fricción innecesaria y puede causar que el usuario olvide reaplicarlo, completando el booking sin el descuento que le corresponde
+- **Pilar:** UX
+
+---
+
+- **Escenario para reproducir:**
+  1. Check-in viernes, Check-out domingo → aplicar WEEKEND10 → "Applied: 10% off..."
+  2. Cambiar Check-out a martes → cupón invalidado → "WEEKEND10 requires all nights to be Fri–Sun"
+  3. Cambiar Check-out de vuelta a domingo (fechas válidas)
+  4. Observar: el cupón queda invalidado, el usuario debe hacer click en "Apply" de nuevo
+
+- **Resultado esperado:**  
+  Cuando las fechas se restauran a un rango todo-weekend y el input aún contiene "WEEKEND10", el cupón debe reactivarse automáticamente — sin necesidad de re-clickear Apply.
+
+- **Resultado actual:**  
+  `state.coupon = null` queda así hasta que el usuario vuelve a clickear Apply manualmente.
+
+- **Root cause:**  
+  Los handlers de `checkIn` y `checkOut` invalidan el cupón cuando las fechas se vuelven inválidas para WEEKEND10, pero no tienen lógica de reactivación cuando las fechas vuelven a ser válidas. El cupón en el input field no se reconsulta.
+
+- **Fix:**  
+  Después del bloque de invalidación en ambos handlers (`checkIn` y `checkOut`), agregar un bloque de reactivación: si `state.coupon` es null, leer `#couponInput`, y si el código en el campo es un cupón weekendOnly válido y `allNightsWeekend` retorna true, reactivar automáticamente.
+
+- **Cómo verificar el fix:**  
+  Aplicar WEEKEND10 en Fri→Sun (aceptado) → cambiar checkout a martes (invalidado) → cambiar checkout de vuelta a domingo → el cupón debe reactivarse automáticamente sin necesidad de hacer click en Apply.
+
+- **Test que lo cubre:** `tests/functionality.spec.ts` — F-026
+
+---
+
+## BUG-025 — After cancellation, widget retains previous booking state
+
+- **Fecha:** 2026-06-09
+- **Descubierto en:** Testing manual — completar un booking, cancelar, observar que las fechas, habitación, add-ons y Plus membership siguen seleccionados
+- **Tipo:** UX
+- **Severidad:** Medium — el usuario ve los datos de la reserva cancelada como si estuvieran activos. Confuso y puede llevar a acciones involuntarias (ej. clickear "Book now" nuevamente con los mismos datos).
+- **Pilar:** UX
+
+---
+
+- **Escenario para reproducir:**
+  1. Seleccionar fechas, habitación, add-ons, activar Plus → Book now
+  2. Cancel booking → confirmar en el alert
+  3. Observar: fechas, habitación, add-ons y Plus siguen en el widget
+
+- **Resultado esperado:**  
+  Después de cancelar, el widget vuelve al estado inicial: inputs de fecha vacíos, guests = 1, ninguna habitación seleccionada, add-ons desmarcados, Plus desactivado, panel de habitaciones oculto, resumen mostrando "Pick dates and a room to see your total".
+
+- **Resultado actual:**  
+  El cancel handler solo limpiaba `state.booked`, `state.bookedAt`, y `state.bookedTotal`. Todos los demás campos de estado (`checkIn`, `checkOut`, `guests`, `selectedRoomId`, `addons`, `coupon`, `memberPlus`, `searched`) y los valores del DOM quedaban intactos.
+
+- **Root cause:**  
+  `App/index.html` — cancel handler no incluía reset de estado ni de DOM inputs.
+
+- **Fix:**  
+  En el cancel handler, antes de llamar `setFormLocked(false)` y `renderAll()`: resetear todos los campos de `state` a sus valores iniciales + limpiar todos los inputs del DOM (dates, guests, addons, memberPlus, couponInput, couponStatus).
+
+- **Cómo verificar el fix:**  
+  Completar un booking con fechas, habitación, add-ons y Plus → cancelar → verificar: campos de fecha vacíos, guests = 1, panel de habitaciones oculto, add-ons desmarcados, Plus desactivado, resumen mostrando "Pick dates and a room to see your total".
+
+- **Test que lo cubre:** `tests/ux.spec.ts` — U-014

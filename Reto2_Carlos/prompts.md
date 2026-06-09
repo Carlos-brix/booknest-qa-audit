@@ -106,15 +106,45 @@ Documents every AI interaction used during this QA engagement: the prompt, the o
 
 ---
 
+---
+
+## [Claude Code] — 2026-06-08/09 — Second manual testing round (BUG-018 → BUG-025)
+
+**Prompt:** Live manual QA session driven by user screenshots. Each bug reported via screenshot + description. For each: Claude Code ran the cycle — bug report entry, failing test (Rule 1 verified), fix, full suite re-run.
+
+**Bugs found and fixed in this round:**
+- BUG-018: Rooms panel visible on page load (Search does nothing visually)
+- BUG-019: Date inputs have no `min` attribute — past/today dates selectable
+- BUG-020: Disabled controls no visual feedback post-booking; "Book now" label never changes
+- BUG-021: Rooms not filtered by guest count (also: room not auto-deselected when guests raised)
+- BUG-022: Check-out has no `max` attribute — 30+ night stays selectable
+- BUG-023: WEEKEND10 validation checked only check-in day, not all nights (correlational)
+- BUG-024: WEEKEND10 not reactivated when checkout restored to valid range after invalidation
+- BUG-025: Widget retains full state after cancellation — should reset to initial state
+
+**Additional test fixes in this round:**
+- F-009, FC-002, FC-003: updated to use `nextFriday()` helper instead of `nextWeekendCheckin()` (the latter could return Sunday, making checkIn+2 = Tuesday — a weekday night — which would fail with the new `allNightsWeekend` check)
+- FC-009: new test verifying post-booking form lock and frozen refund amount
+- F-021 through F-026, U-012 through U-014: new tests for all new bugs
+
+**Output:** 10 new bug entries in `bug-report.md`, 12 new tests in spec files, 8 fixes in `App/index.html`. Full suite: 62/62 passing.
+
+**Rule 1 verification:** Confirmed for each new Critical/High test — see `manual-steps.md` Rule 1 table.
+
+**Decisión:** All 8 bugs fixed in this round. No deferred items. The `nextFriday()` helper change was proactive — the latent issue would have caused non-deterministic test failures once per ~3-day cycle (when the next "weekend day" is a Sunday).
+
+---
+
 ## Summary: AI contribution vs human contribution
 
 | Activity | AI | Human |
 |----------|----|----|
 | Spec analysis and requirements extraction | AI generated | Manually verified each MM- with code tracing |
-| Bug detection (5-pass audit) | AI identified all 15 | Verified all 15 by independently tracing code |
+| Bug detection (5-pass audit, round 1) | AI identified all 15 | Verified all 15 by independently tracing code |
+| Bug detection (round 2 — live manual) | Human drove the session with screenshots | AI identified root causes and wrote fixes |
 | Concrete dollar values in bug reports | AI computed | Cross-checked 8 manually on paper |
-| Test code generation | AI wrote all 50 | Fixed 2 locator bugs; reviewed all `// Fails if:` comments |
+| Test code generation | AI wrote all 62 | Fixed 2 locator bugs; reviewed all `// Fails if:` comments |
 | Rule 1 verification (fix+revert cycles) | AI applied code edits | Human executed test runs and confirmed each pass/fail |
-| Fix implementation | AI wrote the edits | Reviewed all 13 fixes for minimal-change compliance |
+| Fix implementation | AI wrote the edits | Reviewed all fixes for minimal-change compliance |
 | axe-core setup and interpretation | AI integrated | Reviewed findings and confirmed the contrast ratio manually |
 | Verdict and recommendations | AI drafted | Independently assessed verdict before accepting |

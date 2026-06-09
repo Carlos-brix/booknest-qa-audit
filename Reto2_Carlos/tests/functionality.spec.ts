@@ -25,6 +25,14 @@ function nextWeekdayCheckin(): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Next Friday starting from tomorrow. Guarantees checkIn+2 = Sunday (Fri+Sat nights, both weekend). */
+function nextFriday(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  while (d.getDay() !== 5) d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
 /** Returns YYYY-MM-DD that is `n` days after `base`. */
 function addDays(base: string, n: number): string {
   const d = new Date(base + 'T00:00:00');
@@ -161,10 +169,11 @@ test.describe('Discounts — Promo codes', () => {
     expect(discountText).toContain('28.50'); // 15% × $190
   });
 
-  test('F-009: WEEKEND10 is accepted on a weekend check-in (Fri/Sat/Sun)', async ({ page }) => {
-    // Fails if: WEEKEND10 is rejected for a valid weekend check-in after bug fix
+  test('F-009: WEEKEND10 is accepted for an all-weekend Fri→Sun stay', async ({ page }) => {
+    // Fails if: WEEKEND10 is rejected for a valid all-weekend stay after BUG-004/BUG-023 fixes
+    // Uses nextFriday() to guarantee checkIn+2 = Sunday (both nights are Fri+Sat = weekend)
     await page.goto('/');
-    const fri = nextWeekendCheckin();
+    const fri = nextFriday();
     await page.getByTestId('check-in').fill(fri);
     await page.getByTestId('check-out').fill(addDays(fri, 2));
     await page.getByTestId('search-btn').click();
@@ -195,7 +204,7 @@ test.describe('Discounts — Promo codes', () => {
     await page.getByTestId('coupon-input').fill('BADCODE');
     await page.getByTestId('apply-coupon').click();
     await expect(page.getByTestId('coupon-status')).toHaveClass(/err/);
-    await expect(page.getByTestId('coupon-status')).toContainText('Invalid promo code');
+    await expect(page.getByTestId('coupon-status')).toContainText('not a valid code');
   });
 
 });
@@ -226,8 +235,9 @@ test.describe('Discounts — Stacking (correlational)', () => {
   test('FC-002: Plus + WEEKEND10 on a valid weekend — larger wins, no stacking', async ({ page }) => {
     // Fails if: both discounts are stacked (BUG-002) instead of max() applied
     // Verified: breaks when stacking replaces the max() comparison
+    // Uses nextFriday() so checkout is Sunday (Fri+Sat nights, both weekend — valid for WEEKEND10)
     await page.goto('/');
-    const fri = nextWeekendCheckin();
+    const fri = nextFriday();
     await page.getByTestId('check-in').fill(fri);
     await page.getByTestId('check-out').fill(addDays(fri, 2));
     await page.getByTestId('search-btn').click();
@@ -245,8 +255,9 @@ test.describe('Discounts — Stacking (correlational)', () => {
   test('FC-003: WEEKEND10 applied on Fri — dates changed to weekday — coupon invalidated', async ({ page }) => {
     // Fails if: date change listener does not re-validate the active coupon (BUG-010)
     // Verified: breaks when checkIn listener lacks the weekendOnly re-validation
+    // Uses nextFriday() so initial stay is Fri→Sun (both nights weekend, valid for WEEKEND10)
     await page.goto('/');
-    const fri = nextWeekendCheckin();
+    const fri = nextFriday();
     await page.getByTestId('check-in').fill(fri);
     await page.getByTestId('check-out').fill(addDays(fri, 2));
     await page.getByTestId('search-btn').click();
@@ -295,9 +306,11 @@ test.describe('Discounts — Stacking (correlational)', () => {
     expect(await getTotal(page)).toBeCloseTo(180.88, 1);
   });
 
-  test('FC-006: Booking confirmed — changing check-in does not alter the refund', async ({ page }) => {
-    // Fails if: renderRefundInfo reads live state.checkIn instead of bookedCheckIn (BUG-011)
-    // Verified: breaks when cancelBtn handler uses state.checkIn (not a locked copy)
+  test('FC-006: Booking confirmed — refund policy based on original check-in, form locked', async ({ page }) => {
+    // BUG-011: After booking, the check-in input stayed editable. Changing it could flip the
+    // refund policy from 50% to full refund. Fix: lock all inputs on booking + freeze bookedTotal.
+    // Fails if: check-in input is not disabled after booking, or 50% policy is not shown.
+    // Verified: breaks when setFormLocked() is absent (input remains enabled, policy can be gamed)
     const checkInDate = new Date('2026-08-15T00:00:00');
     const twentyFourBefore = new Date(checkInDate.getTime() - 24 * 60 * 60 * 1000);
 
@@ -309,15 +322,87 @@ test.describe('Discounts — Stacking (correlational)', () => {
     await page.getByTestId('select-cozy').click();
     await page.getByTestId('book-btn').click();
 
+    // Refund policy must be 50% (< 48 h to check-in)
     await expect(page.locator('#refundInfo')).toContainText('50% refund');
 
-    // Manipulate check-in to a far future date
-    await page.getByTestId('check-in').fill('2026-09-15');
-    await page.getByTestId('check-out').fill('2026-09-17');
+    // Form must be locked — check-in cannot be changed post-booking
+    await expect(page.getByTestId('check-in')).toBeDisabled();
+  });
+
+  test('FC-009: Post-booking form is locked — inputs disabled and refund amount frozen', async ({ page }) => {
+    // BUG-011 (extended): After "Book now", all interactive form controls must be disabled
+    // and the displayed refund amount must reflect the booked total, not a live recalculation.
+    // Cozy Studio × 2 nights = $190 subtotal + 12% tax = $212.80 total; 50% = $106.40
+    // Fails if: inputs remain enabled OR refund uses calculate().total instead of state.bookedTotal
+    // Verified: breaks when setFormLocked() is absent / state.bookedTotal is not saved
+    const checkInDate = '2026-08-15';
+    const twentyFourBefore = new Date('2026-08-15T00:00:00').getTime() - 24 * 60 * 60 * 1000;
+    await page.clock.setFixedTime(twentyFourBefore);
+    await page.goto('/');
+    await page.getByTestId('check-in').fill(checkInDate);
+    await page.getByTestId('check-out').fill('2026-08-17');
     await page.getByTestId('search-btn').click();
+    await page.getByTestId('select-cozy').click();
+    await page.getByTestId('book-btn').click();
 
-    // Refund must still reflect the ORIGINAL booking window (50%)
-    await expect(page.locator('#refundInfo')).toContainText('50% refund');
+    // All interactive controls must be disabled after booking
+    await expect(page.getByTestId('check-in')).toBeDisabled();
+    await expect(page.getByTestId('check-out')).toBeDisabled();
+    await expect(page.getByTestId('guests')).toBeDisabled();
+    await expect(page.getByTestId('search-btn')).toBeDisabled();
+    await expect(page.getByTestId('book-btn')).toBeDisabled();
+
+    // Refund amount must be locked to the booked total ($212.80 × 50% = $106.40)
+    await expect(page.locator('#refundInfo')).toContainText('$106.40');
+  });
+
+  test('FC-008: WEEKEND10 valid but Plus wins — coupon status reflects Plus is applied instead', async ({ page }) => {
+    // BUG-017: applyCouponBtn sets status to "Applied: 10% off..." when WEEKEND10 is accepted.
+    // But when Plus (15%) > WEEKEND10 (10%), Math.max picks Plus and WEEKEND10 doesn't reduce
+    // the price. The banner never re-syncs, so it still claims WEEKEND10 is applied.
+    // Fails if: coupon status still says "Applied: 10% off" while Plus is winning.
+    // Verified: breaks when renderSummary does not overwrite the coupon status element.
+    await page.goto('/');
+    const fri = nextWeekendCheckin();
+    await page.getByTestId('check-in').fill(fri);
+    await page.getByTestId('check-out').fill(addDays(fri, 1));
+    await page.getByTestId('search-btn').click();
+    await page.getByTestId('select-cozy').click();
+    await page.getByTestId('member-plus-toggle').check();
+    await page.getByTestId('coupon-input').fill('WEEKEND10');
+    await page.getByTestId('apply-coupon').click();
+
+    // Summary must show Plus member line, not WEEKEND10
+    await expect(page.locator('#summaryLines')).toContainText('Plus member');
+    await expect(page.locator('#summaryLines')).not.toContainText('WEEKEND10');
+
+    // Coupon status must NOT claim WEEKEND10 is reducing the price
+    const status = page.getByTestId('coupon-status');
+    await expect(status).not.toContainText('Applied: 10%');
+    // Must communicate that Plus gives better discount
+    await expect(status).toContainText('Plus');
+  });
+
+  test('FC-007: Plus + SAVE15 same % — summary shows exactly one discount line', async ({ page }) => {
+    // BUG-016: renderSummary() checks memberDiscount > 0 AND couponDiscount > 0 independently.
+    // When both are 15%, both are > 0, so two lines render even though Math.max() applies only one.
+    // Fails if: both "Plus member" and "Coupon SAVE15" lines appear simultaneously in the summary.
+    // Verified: breaks when the two independent `if` conditions remain in renderSummary().
+    await setup(page, 1, 3, 'cozy'); // 2 nights, $190 subtotal
+    await page.getByTestId('member-plus-toggle').check();
+    await page.getByTestId('coupon-input').fill('SAVE15');
+    await page.getByTestId('apply-coupon').click();
+
+    // Spec §5.3: "never both" — exactly one discount line must appear
+    const discountLines = page.locator('#summaryLines .summary-line.discount');
+    await expect(discountLines).toHaveCount(1);
+
+    // Coupon status must NOT claim SAVE15 is applied when Plus is what's shown (BUG-017)
+    await expect(page.getByTestId('coupon-status')).not.toContainText('Applied: 15%');
+    await expect(page.getByTestId('coupon-status')).toContainText('Plus');
+
+    // Total must still be correct (regression guard for BUG-001/002/003)
+    expect(await getTotal(page)).toBeCloseTo(180.88, 1);
   });
 
 });
@@ -394,6 +479,26 @@ test.describe('Date validation', () => {
     await expect(page.getByTestId('confirmation')).not.toBeVisible();
   });
 
+  test('F-021: Check-in min attribute is tomorrow — past and today dates blocked at input level', async ({ page }) => {
+    // BUG-019: date inputs have no min attribute. Browser allows selecting past/today dates,
+    // letting users go through the full booking flow before hitting the booking-time validation.
+    // Fails if: check-in input has no min attribute, or min is today/earlier instead of tomorrow.
+    // Verified: breaks when init() does not set checkIn.min and checkOut.min.
+    await page.goto('/');
+    const tomorrow = dateStr(1);
+    const checkInMin = await page.getByTestId('check-in').getAttribute('min');
+    expect(checkInMin).toBe(tomorrow);
+
+    // After selecting check-in, check-out min must advance to check-in + 1
+    await page.getByTestId('check-in').fill(dateStr(3));
+    const checkOutMin = await page.getByTestId('check-out').getAttribute('min');
+    expect(checkOutMin).toBe(dateStr(4));
+
+    // BUG-022: check-out max must be check-in + 30 days to enforce maximum stay at input level
+    const checkOutMax = await page.getByTestId('check-out').getAttribute('max');
+    expect(checkOutMax).toBe(dateStr(33)); // dateStr(3) + 30 = dateStr(33)
+  });
+
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -402,16 +507,25 @@ test.describe('Date validation', () => {
 
 test.describe('Booking and cancellation', () => {
 
-  test('F-017: Booking blocked when guest count exceeds room capacity', async ({ page }) => {
-    // Fails if: guest vs capacity check is absent from bookBtn handler (BUG-009)
-    // Verified: breaks when bookBtn lacks the guests > room.maxGuests check
+  test('F-017: Selected room auto-deselected when guest count raised above its capacity', async ({ page }) => {
+    // BUG-021/OQ-008: If a room is already selected and guests increase beyond its max,
+    // the room must be deselected automatically and booking blocked.
+    // Fails if: guests change handler does not clear selectedRoomId when room no longer fits.
+    // Verified: breaks when the guests change handler has no capacity cleanup.
     await page.goto('/');
     page.on('dialog', d => d.accept());
-    await page.getByTestId('guests').selectOption('4'); // 4 guests
     await page.getByTestId('check-in').fill(dateStr(1));
     await page.getByTestId('check-out').fill(dateStr(3));
+    await page.getByTestId('guests').selectOption('2');
     await page.getByTestId('search-btn').click();
-    await page.getByTestId('select-cozy').click(); // max 2 guests
+    await page.getByTestId('select-cozy').click(); // Cozy Studio max 2 — fits now
+    await expect(page.getByTestId('select-cozy')).toContainText('Remove');
+
+    // Raise guests beyond Cozy Studio capacity → auto-deselect
+    await page.getByTestId('guests').selectOption('4');
+    await expect(page.locator('#summaryLines')).not.toContainText('Cozy Studio');
+
+    // Booking must be blocked without a room
     await page.getByTestId('book-btn').click();
     await expect(page.getByTestId('confirmation')).not.toBeVisible();
   });
@@ -457,6 +571,110 @@ test.describe('Booking and cancellation', () => {
     await page.getByTestId('book-btn').click();
 
     await expect(page.locator('#refundInfo')).toContainText('50% refund');
+  });
+
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Room availability filtering
+// ─────────────────────────────────────────────────────────────────────────────
+
+test.describe('Room availability filtering', () => {
+
+  test('F-022: Rooms filtered by guest count — incompatible rooms hidden', async ({ page }) => {
+    // BUG-021: renderRooms() shows all rooms regardless of guest count.
+    // With 4 guests, only Family Loft (max 5) should appear.
+    // Cozy Studio (max 2) and Garden Suite (max 3) must not be visible.
+    // Fails if: all 3 room cards appear when 4 guests is selected.
+    // Verified: breaks when renderRooms() has no maxGuests filter.
+    await page.goto('/');
+    await page.getByTestId('check-in').fill(dateStr(1));
+    await page.getByTestId('check-out').fill(dateStr(3));
+    await page.getByTestId('guests').selectOption('4');
+    await page.getByTestId('search-btn').click();
+
+    await expect(page.getByTestId('room-family')).toBeVisible();
+    await expect(page.getByTestId('room-cozy')).not.toBeVisible();
+    await expect(page.getByTestId('room-garden')).not.toBeVisible();
+  });
+
+  test('F-023: No rooms message shown when guest count exceeds all room capacities', async ({ page }) => {
+    // BUG-021: with 6+ guests no room fits but all 3 still render.
+    // Fails if: rooms appear or no-rooms message is missing when guests > max capacity.
+    // Verified: breaks when renderRooms() has no maxGuests filter.
+    await page.goto('/');
+    await page.getByTestId('check-in').fill(dateStr(1));
+    await page.getByTestId('check-out').fill(dateStr(3));
+    await page.getByTestId('guests').selectOption('6');
+    await page.getByTestId('search-btn').click();
+
+    await expect(page.locator('#roomsList')).toContainText('No rooms available');
+    await expect(page.getByTestId('room-cozy')).not.toBeVisible();
+    await expect(page.getByTestId('room-garden')).not.toBeVisible();
+    await expect(page.getByTestId('room-family')).not.toBeVisible();
+  });
+
+  test('F-024: WEEKEND10 rejected when stay includes weekday nights (BUG-023)', async ({ page }) => {
+    // BUG-023: apply handler checked isWeekend(checkIn) only — a Fri→Tue stay (4 nights)
+    // passes the checkIn test (Friday IS weekend) but includes Mon night (not weekend).
+    // Spec §5: WEEKEND10 valid only if ALL nights are weekend nights.
+    // Fails if: WEEKEND10 is accepted for a Fri→Tue stay (old isWeekend(checkIn) path).
+    // Verified: breaks when applyCouponBtn uses isWeekend(state.checkIn) instead of allNightsWeekend.
+    await page.goto('/');
+    const fri = nextFriday();
+    await page.getByTestId('check-in').fill(fri);
+    await page.getByTestId('check-out').fill(addDays(fri, 4)); // Tue: nights are Fri,Sat,Sun,Mon — Mon not weekend
+    await page.getByTestId('search-btn').click();
+    await page.getByTestId('select-cozy').click();
+    await page.getByTestId('coupon-input').fill('WEEKEND10');
+    await page.getByTestId('apply-coupon').click();
+
+    await expect(page.getByTestId('coupon-status')).toHaveClass(/err/);
+    await expect(page.getByTestId('coupon-status')).toContainText('Fri–Sun');
+  });
+
+  test('F-025: WEEKEND10 accepted for pure Fri→Sun stay — allNightsWeekend passes (BUG-023)', async ({ page }) => {
+    // BUG-023 regression guard: Fri→Sun has 2 nights (Fri+Sat), both weekend.
+    // allNightsWeekend(fri, sun) must return true so WEEKEND10 is accepted.
+    // Verified: breaks when allNightsWeekend logic has an off-by-one or misclassifies Fri/Sat.
+    await page.goto('/');
+    const fri = nextFriday();
+    await page.getByTestId('check-in').fill(fri);
+    await page.getByTestId('check-out').fill(addDays(fri, 2)); // Sun: nights are Fri+Sat, both weekend
+    await page.getByTestId('search-btn').click();
+    await page.getByTestId('select-cozy').click();
+    await page.getByTestId('coupon-input').fill('WEEKEND10');
+    await page.getByTestId('apply-coupon').click();
+
+    await expect(page.getByTestId('coupon-status')).toHaveClass(/ok/);
+    await expect(page.getByTestId('coupon-status')).toContainText('Applied');
+  });
+
+  test('F-026: WEEKEND10 auto-reactivates when checkout restored to valid weekend range (BUG-024)', async ({ page }) => {
+    // BUG-024: after WEEKEND10 is invalidated by extending checkout into a weekday,
+    // restoring a valid all-weekend checkout requires the user to re-click Apply.
+    // Spec intent: coupon was explicitly applied — restoring valid dates should reactivate it.
+    // Fails if: checkOut change handler does not attempt to reactivate a coupon in the input field
+    //           when dates become valid again (state.coupon stays null after restore).
+    // Verified: breaks when the reactivation block is absent from checkOut change handler.
+    await page.goto('/');
+    const fri = nextFriday();
+    await page.getByTestId('check-in').fill(fri);
+    await page.getByTestId('check-out').fill(addDays(fri, 2)); // Sun — valid Fri+Sat nights
+    await page.getByTestId('search-btn').click();
+    await page.getByTestId('select-cozy').click();
+    await page.getByTestId('coupon-input').fill('WEEKEND10');
+    await page.getByTestId('apply-coupon').click();
+    await expect(page.getByTestId('coupon-status')).toHaveClass(/ok/);
+
+    // Extend checkout to Tuesday — coupon should be invalidated
+    await page.getByTestId('check-out').fill(addDays(fri, 4)); // Tue: Mon night not weekend
+    await expect(page.getByTestId('coupon-status')).toHaveClass(/err/);
+
+    // Restore checkout to Sunday — coupon should auto-reactivate (no re-click of Apply needed)
+    await page.getByTestId('check-out').fill(addDays(fri, 2)); // Sun again — valid
+    await expect(page.getByTestId('coupon-status')).toHaveClass(/ok/);
+    await expect(page.getByTestId('coupon-status')).toContainText('Applied');
   });
 
 });

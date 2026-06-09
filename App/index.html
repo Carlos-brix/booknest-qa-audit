@@ -77,6 +77,9 @@
       font-weight: 500;
     }
     button:hover { background: #0F766E; }
+    /* BUG-020 fix: visually indicate disabled state post-booking */
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button:disabled:hover { background: #0D9488; }
     button.secondary {
       background: white;
       color: #0D9488;
@@ -110,6 +113,7 @@
     .addon-row .addon-price { font-size: 0.9rem; color: #64748B; }
     .coupon-row { display: flex; gap: 0.5rem; }
     .coupon-row input { flex: 1; }
+    .coupon-hint { font-size: 0.78rem; color: #94A3B8; margin-top: 0.3rem; }
     .coupon-status {
       margin-top: 0.5rem;
       font-size: 0.85rem;
@@ -117,8 +121,9 @@
       border-radius: 4px;
       display: none;
     }
-    .coupon-status.ok { background: #D1FAE5; color: #065F46; display: block; }
-    .coupon-status.err { background: #FEE2E2; color: #991B1B; display: block; }
+    .coupon-status.ok   { background: #D1FAE5; color: #065F46; display: block; }
+    .coupon-status.err  { background: #FEE2E2; color: #991B1B; display: block; }
+    .coupon-status.warn { background: #FEF3C7; color: #92400E; display: block; }
     .summary { position: sticky; top: 1rem; }
     .summary-lines { margin-bottom: 1rem; }
     .summary-line {
@@ -133,6 +138,7 @@
     .summary-line.total { font-size: 1.2rem; font-weight: 700; color: #0F172A; padding-top: 0.8rem; border-top: 2px solid #0F172A; margin-top: 0.6rem; }
     .book-btn { width: 100%; padding: 0.8rem; font-size: 1rem; margin-top: 1rem; }
     .empty-summary { color: #94A3B8; text-align: center; padding: 1rem 0; font-size: 0.9rem; }
+    .no-rooms { color: #64748B; font-size: 0.9rem; padding: 0.5rem 0; }
     .policy {
       font-size: 0.8rem;
       color: #64748B;
@@ -204,7 +210,8 @@
         <button id="searchBtn" data-testid="search-btn">Search availability</button>
       </section>
 
-      <section class="panel" id="roomsPanel">
+      <!-- BUG-018 fix: hidden until Search is clicked -->
+      <section class="panel" id="roomsPanel" style="display:none">
         <h2>Available rooms</h2>
         <div id="roomsList"></div>
       </section>
@@ -239,9 +246,10 @@
       <div class="panel">
         <h2>Your booking</h2>
         <div class="coupon-row">
-          <input type="text" id="couponInput" placeholder="Promo code" data-testid="coupon-input" />
+          <input type="text" id="couponInput" placeholder="Enter promo code" data-testid="coupon-input" />
           <button id="applyCouponBtn" class="secondary" data-testid="apply-coupon">Apply</button>
         </div>
+        <p class="coupon-hint">Available: SAVE15 · WEEKEND10 (Fri–Sun stays)</p>
         <div class="coupon-status" id="couponStatus" data-testid="coupon-status"></div>
 
         <div id="summaryContent">
@@ -301,7 +309,8 @@
       coupon: null,
       memberPlus: false,
       booked: false,
-      bookedAt: null
+      bookedAt: null,
+      searched: false
     };
 
     // ====== HELPERS ======
@@ -318,6 +327,18 @@
       const d = new Date(dateStr + "T00:00:00");
       const day = d.getDay();
       return day === 5 || day === 6 || day === 0;
+    }
+
+    // Spec §5: WEEKEND10 valid only if ALL nights fall on Fri/Sat/Sun
+    function allNightsWeekend(checkIn, checkOut) {
+      const nights = nightsBetween(checkIn, checkOut);
+      if (nights <= 0) return false;
+      for (let i = 0; i < nights; i++) {
+        const d = new Date(checkIn + "T00:00:00");
+        d.setDate(d.getDate() + i);
+        if (!isWeekend(d.toISOString().slice(0, 10))) return false;
+      }
+      return true;
     }
 
     function fmt(n) {
@@ -367,9 +388,22 @@
 
     // ====== RENDER ======
     function renderRooms() {
+      const panel = $("#roomsPanel");
       const list = $("#roomsList");
       list.innerHTML = "";
-      ROOMS.forEach(r => {
+      // BUG-018 fix: hide rooms panel until Search is clicked
+      if (!state.searched) {
+        panel.style.display = "none";
+        return;
+      }
+      panel.style.display = "";
+      // BUG-021 fix: only show rooms that can accommodate the selected guest count
+      const available = ROOMS.filter(r => r.maxGuests >= state.guests);
+      if (available.length === 0) {
+        list.innerHTML = `<p class="no-rooms">No rooms available for ${state.guests} guests.</p>`;
+        return;
+      }
+      available.forEach(r => {
         const card = document.createElement("div");
         card.className = "room-card" + (state.selectedRoomId === r.id ? " selected" : "");
         card.setAttribute("data-testid", "room-" + r.id);
@@ -420,8 +454,27 @@
 
       addLine("Subtotal", fmt(c.subtotal), "bold");
 
-      if (c.memberDiscount > 0) addLine(`Plus member (${PLUS_DISPLAY})`, "−" + fmt(c.memberDiscount), "discount");
-      if (c.couponDiscount > 0) addLine(`Coupon ${state.coupon}`, "−" + fmt(c.couponDiscount), "discount");
+      // BUG-016 fix: show only the winning discount line (spec §5.3: "never both")
+      if (c.totalDiscount > 0) {
+        if (c.memberDiscount >= c.couponDiscount) {
+          addLine(`Plus member (${PLUS_DISPLAY})`, "−" + fmt(c.totalDiscount), "discount");
+        } else {
+          addLine(`Coupon ${state.coupon}`, "−" + fmt(c.totalDiscount), "discount");
+        }
+      }
+
+      // BUG-017 fix: sync coupon status with actual calculation result
+      // >= because Plus wins tie-breaks (memberDiscount === couponDiscount → Plus shown in summary)
+      if (state.coupon && COUPONS[state.coupon]) {
+        const st = $("#couponStatus");
+        if (c.memberDiscount >= c.couponDiscount) {
+          st.className = "coupon-status warn";
+          st.textContent = `${state.coupon} valid — Plus member (${PLUS_DISPLAY}) applied`;
+        } else {
+          st.className = "coupon-status ok";
+          st.textContent = `Applied: ${COUPONS[state.coupon].desc}`;
+        }
+      }
 
       addLine("Tax (12%)", fmt(c.tax));
       addLine("Total", fmt(c.total), "total");
@@ -442,11 +495,11 @@
       const now = Date.now();
       const hoursToCheckIn = (checkInTime - now) / (1000 * 60 * 60);
       const isFreeCancellation = hoursToCheckIn > 48;
-      const c = calculate();
+      const bookedTotal = state.bookedTotal || calculate().total;
       if (isFreeCancellation) {
-        $("#refundInfo").innerHTML = `Full refund available (${fmt(c.total)}).`;
+        $("#refundInfo").innerHTML = `Full refund available (${fmt(bookedTotal)}).`;
       } else {
-        $("#refundInfo").innerHTML = `Late cancellation — 50% refund (${fmt(c.total / 2)}).`;
+        $("#refundInfo").innerHTML = `Late cancellation — 50% refund (${fmt(bookedTotal / 2)}).`;
       }
     }
 
@@ -457,30 +510,89 @@
       renderRefundInfo();
     }
 
+    // BUG-011 fix (extended): disable all interactive controls after booking so guests
+    // cannot alter booking details once a confirmation code has been issued
+    function setFormLocked(locked) {
+      ["#checkIn","#checkOut","#guests","#searchBtn","#memberPlus","#couponInput","#applyCouponBtn","#bookBtn"]
+        .forEach(sel => { const el = $(sel); if (el) el.disabled = locked; });
+      document.querySelectorAll("input[data-addon]").forEach(el => el.disabled = locked);
+      document.querySelectorAll("#roomsList button").forEach(el => el.disabled = locked);
+    }
+
     // ====== EVENTS ======
     function bindEvents() {
       $("#checkIn").addEventListener("change", e => {
         state.checkIn = e.target.value;
-        // BUG-010 fix: re-validate weekend-only coupons when check-in date changes
+        // BUG-010/BUG-023 fix: re-validate weekend-only coupons — all nights must be Fri/Sat/Sun
         if (state.coupon && COUPONS[state.coupon] && COUPONS[state.coupon].weekendOnly) {
-          if (!isWeekend(state.checkIn)) {
+          if (!allNightsWeekend(state.checkIn, state.checkOut)) {
             state.coupon = null;
             const st = $("#couponStatus");
             st.className = "coupon-status err";
-            st.textContent = "WEEKEND10 is not valid for this check-in date";
+            st.textContent = "WEEKEND10 requires all nights to be Fri–Sun";
           }
         }
+        // BUG-024 fix: re-activate weekend coupon when dates become valid again
+        if (!state.coupon) {
+          const inputCode = $("#couponInput").value.trim().toUpperCase();
+          if (inputCode && COUPONS[inputCode] && COUPONS[inputCode].weekendOnly &&
+              state.checkIn && state.checkOut && allNightsWeekend(state.checkIn, state.checkOut)) {
+            state.coupon = inputCode;
+            const st = $("#couponStatus");
+            st.className = "coupon-status ok";
+            st.textContent = `Applied: ${COUPONS[inputCode].desc}`;
+          }
+        }
+        // BUG-019 fix: update check-out min to check-in + 1 day
+        const nextDay = new Date(state.checkIn + "T00:00:00");
+        nextDay.setDate(nextDay.getDate() + 1);
+        $("#checkOut").min = nextDay.toISOString().slice(0, 10);
+        // BUG-022 fix: cap check-out at check-in + 30 days (spec §3: maximum stay)
+        const maxDay = new Date(state.checkIn + "T00:00:00");
+        maxDay.setDate(maxDay.getDate() + 30);
+        $("#checkOut").max = maxDay.toISOString().slice(0, 10);
         renderAll();
       });
       $("#checkOut").addEventListener("change", e => {
         state.checkOut = e.target.value;
+        // BUG-023 fix: re-validate weekend-only coupons when check-out changes
+        if (state.coupon && COUPONS[state.coupon] && COUPONS[state.coupon].weekendOnly) {
+          if (!allNightsWeekend(state.checkIn, state.checkOut)) {
+            state.coupon = null;
+            const st = $("#couponStatus");
+            st.className = "coupon-status err";
+            st.textContent = "WEEKEND10 requires all nights to be Fri–Sun";
+          }
+        }
+        // BUG-024 fix: re-activate weekend coupon when dates become valid again
+        if (!state.coupon) {
+          const inputCode = $("#couponInput").value.trim().toUpperCase();
+          if (inputCode && COUPONS[inputCode] && COUPONS[inputCode].weekendOnly &&
+              state.checkIn && state.checkOut && allNightsWeekend(state.checkIn, state.checkOut)) {
+            state.coupon = inputCode;
+            const st = $("#couponStatus");
+            st.className = "coupon-status ok";
+            st.textContent = `Applied: ${COUPONS[inputCode].desc}`;
+          }
+        }
         renderAll();
       });
       $("#guests").addEventListener("change", e => {
         state.guests = parseInt(e.target.value, 10);
+        // BUG-021 fix (OQ-008): deselect room if it can no longer accommodate the new guest count
+        if (state.selectedRoomId) {
+          const room = ROOMS.find(r => r.id === state.selectedRoomId);
+          if (room && room.maxGuests < state.guests) state.selectedRoomId = null;
+        }
         renderAll();
       });
       $("#searchBtn").addEventListener("click", () => {
+        // BUG-018 fix: require both dates before showing rooms
+        if (!state.checkIn || !state.checkOut) {
+          alert("Please select check-in and check-out dates before searching.");
+          return;
+        }
+        state.searched = true;
         renderAll();
       });
       $("#roomsList").addEventListener("click", e => {
@@ -512,11 +624,13 @@
         }
         if (COUPONS[code]) {
           const c = COUPONS[code];
-          // BUG-004 fix: enforce weekend-only condition for WEEKEND10
-          if (c.weekendOnly && state.checkIn && !isWeekend(state.checkIn)) {
+          // BUG-004/BUG-023 fix: WEEKEND10 valid only if ALL nights are Fri/Sat/Sun
+          if (c.weekendOnly && (!state.checkIn || !state.checkOut || !allNightsWeekend(state.checkIn, state.checkOut))) {
             state.coupon = null;
             status.className = "coupon-status err";
-            status.textContent = "WEEKEND10 is valid only for Fri–Sun check-ins";
+            status.textContent = state.checkIn && state.checkOut
+              ? "WEEKEND10 requires all nights to be Fri–Sun"
+              : "Select dates before applying WEEKEND10";
           } else {
             state.coupon = code;
             status.className = "coupon-status ok";
@@ -525,7 +639,7 @@
         } else {
           state.coupon = null;
           status.className = "coupon-status err";
-          status.textContent = "Invalid promo code";
+          status.textContent = `"${code}" is not a valid code — try SAVE15 or WEEKEND10`;
         }
         renderAll();
       });
@@ -559,8 +673,12 @@
         }
         state.booked = true;
         state.bookedAt = Date.now();
-        // BUG-011 fix: lock check-in date at booking time for refund calculations
+        // BUG-011 fix: lock check-in date and total at booking time for refund calculations
         state.bookedCheckIn = state.checkIn;
+        state.bookedTotal = calculate().total;
+        setFormLocked(true);
+        // BUG-020 fix: confirm completed booking state in button label
+        $("#bookBtn").textContent = "Booked";
         const code = "BN-" + Math.random().toString(36).slice(2, 8).toUpperCase();
         $("#confirmationCode").textContent = code;
         $("#confirmation").classList.add("show");
@@ -573,14 +691,39 @@
         const checkInTime = new Date(lockedCheckIn + "T00:00:00").getTime();
         const now = Date.now();
         const hoursToCheckIn = (checkInTime - now) / (1000 * 60 * 60);
-        const c = calculate();
+        const bookedTotal = state.bookedTotal || calculate().total;
         if (hoursToCheckIn > 48) {
-          alert(`Cancellation processed. Full refund of ${fmt(c.total)} issued.`);
+          alert(`Cancellation processed. Full refund of ${fmt(bookedTotal)} issued.`);
         } else {
-          alert(`Cancellation processed. 50% refund of ${fmt(c.total / 2)} issued.`);
+          alert(`Cancellation processed. 50% refund of ${fmt(bookedTotal / 2)} issued.`);
         }
+        // BUG-025 fix: full state reset so widget returns to initial state after cancellation
+        state.checkIn = null;
+        state.checkOut = null;
+        state.guests = 1;
+        state.selectedRoomId = null;
+        state.addons = { breakfast: false, parking: false, lateCheckout: false };
+        state.coupon = null;
+        state.memberPlus = false;
         state.booked = false;
         state.bookedAt = null;
+        state.bookedTotal = null;
+        state.bookedCheckIn = null;
+        state.searched = false;
+
+        // Reset DOM inputs to match cleared state
+        $("#checkIn").value = "";
+        $("#checkOut").value = "";
+        $("#guests").value = "1";
+        $("#memberPlus").checked = false;
+        $("#couponInput").value = "";
+        const cs = $("#couponStatus");
+        cs.textContent = "";
+        cs.className = "coupon-status";
+        document.querySelectorAll("input[data-addon]").forEach(el => el.checked = false);
+
+        setFormLocked(false);
+        $("#bookBtn").textContent = "Book now";
         $("#confirmation").classList.remove("show");
         $("#cancelSection").classList.remove("show");
         renderAll();
@@ -589,6 +732,10 @@
 
     // ====== INIT ======
     function init() {
+      // BUG-019 fix: block past and today dates at input level (spec §3: min 1 day advance)
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      $("#checkIn").min = tomorrow.toISOString().slice(0, 10);
       renderRooms();
       bindEvents();
     }

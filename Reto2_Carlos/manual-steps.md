@@ -97,7 +97,17 @@ All UI and UX tests, A-001 through A-007 (no critical a11y violations), F-001, F
 | FC-005 | BUG-003 (tax base) | ✓ | ✓ | ✓ |
 | FC-006 | BUG-011 (form mutability) | ✓ | ✓ | ✓ |
 
-**Rule 1 verified: 15/15 Critical+High tests** ✓
+| F-021 | BUG-019+022 (date input min/max) | ✓ | ✓ | ✓ |
+| F-022 | BUG-021 (guest filtering) | ✓ | ✓ | ✓ |
+| FC-009 | BUG-011+020 (form lock, frozen refund) | ✓ | ✓ | ✓ |
+| F-024 | BUG-023 (allNightsWeekend Fri→Tue) | ✓ | ✓ | ✓ |
+
+**Rule 1 verified: 19/19 Critical+High tests** ✓
+
+**BUG-023 Rule 1 log (2026-06-09):**
+- Wrote F-024 (Fri→Tue stay, WEEKEND10 should be rejected)
+- Temporarily reverted apply handler to `isWeekend(state.checkIn)` → F-024 FAILED (old code accepted WEEKEND10 for Fri→Tue because Friday IS weekend, ignoring Mon night)
+- Restored `allNightsWeekend` fix → F-024 PASSED + full 60/60 suite green
 
 ---
 
@@ -192,20 +202,226 @@ These failures are evidence the tests work — they will pass once the correspon
 
 ---
 
+## Sesión de testing manual — 2026-06-08
+
+**Método:** Script Playwright headless (39 screenshots) + revisión visual de screenshots clave. Cubre 6 recorridos: happy path, validaciones de fechas, cupones, capacidad, estados UI, y exploratorio libre.
+
+**Resultado general:** 38 checks | 27 OK | 11 issues
+
+---
+
+### Hallazgo 1 — Dos líneas de descuento cuando Plus y coupon tienen el mismo porcentaje
+
+**Qué estaba haciendo:** Plus activo (15%) + aplicar SAVE15 (15%). Ambos aplican 15%.
+
+**Qué esperaba ver:** Una sola línea de descuento (Math.max elige uno, descarta el otro).
+
+**Qué vi:** El summary muestra DOS líneas: "Plus member (15% off) −$28.50" Y "Coupon SAVE15 −$28.50". El total es correcto ($180.88 = $190 × 0.85 × 1.12) porque la lógica usa Math.max(). Pero visualmente parece que el usuario está recibiendo $57 de descuento, cuando solo recibe $28.50.
+
+Screenshot: `exploration-screenshots/05-r1-05-plus-save15.png`
+
+**Severidad:** Confunde al usuario — el resumen muestra una información financiera engañosa aunque el monto total sea correcto.
+
+**Error en consola:** No.
+
+**Nota técnica:** `renderSummary()` agrega la línea de Plus si `c.memberDiscount > 0` Y la línea de coupon si `c.couponDiscount > 0`. Ambas son $14.25 o $28.50, entonces ambas son `> 0`. El fix de BUG-002 (Math.max) corrigió el cálculo pero no el display. Ningún test existente cubre este escenario visual.
+
+---
+
+### Hallazgo 2 — Add-ons persisten y se calculan sin habitación seleccionada
+
+**Qué estaba haciendo:** Seleccionar Cozy Studio → activar Breakfast → hacer click en "Remove" para deseleccionar la habitación.
+
+**Qué esperaba ver:** Summary vuelve a estado vacío ("Pick dates and a room..."). Breakfast se deschequeado o al menos sin efecto en precio.
+
+**Qué vi:** La habitación se deselecciona, pero Breakfast sigue chequeado y el summary muestra:
+```
+Breakfast          $30.00
+Subtotal           $30.00
+Tax (12%)           $3.60
+Total              $33.60
+```
+No hay habitación en el resumen. El botón "Book now" está activo. Un usuario podría interpretar que está pagando $33.60 solo por Breakfast.
+
+Screenshot: `exploration-screenshots/30-r5-S-remove-clears-addons.png`
+
+**Severidad:** Confunde al usuario — summary muestra un total sin habitación; no es claro qué se está cotizando.
+
+**Error en consola:** No.
+
+---
+
+### Hallazgo 3 — BUG-011 incompleto: el monto del refund cambia al editar fechas post-booking
+
+**Qué estaba haciendo:** Reservar Cozy Studio 2 noches ($212.80 total) → modificar check-in y check-out post-booking a fechas distintas.
+
+**Qué esperaba ver:** El monto del refund permanece anclado al total pagado en el momento del booking ($106.40 = 50% de $212.80).
+
+**Qué vi:** Al cambiar las fechas a una estadía de 1 noche, el refund cambió a "$53.20" (50% de $106.40, que es el nuevo total calculado para 1 noche). El texto de política dice correctamente "Late cancellation" (el fix de BUG-011 funcionó para el TIPO de refund), pero el MONTO sigue siendo dinámico.
+
+Screenshot: `exploration-screenshots/38-r6-E6-post-booking-form.png` — se ve código BN-SMX24W confirmado, fechas cambiadas a 07/09–07/10/2026, refund dice "$53.20".
+
+**Severidad:** Bloquea — es un cálculo financiero incorrecto. El fix de BUG-011 bloqueó el threshold (48h usando `bookedCheckIn`) pero `renderRefundInfo` sigue usando `c.total` de `calculate()` que es dinámico. El cancel alert también mostraría el monto incorrecto.
+
+**Error en consola:** No.
+
+**Nota técnica:** `renderRefundInfo` llama a `calculate()` y usa `c.total` para el monto. Necesita guardar `state.bookedTotal` al momento de bookear y usar ese valor fijo. La función actualmente es:
+```javascript
+if (hoursToCheckIn > 48) {
+  innerHTML = `Full refund available (${fmt(c.total)}).`  // c.total es live
+} else {
+  innerHTML = `Late cancellation — 50% refund (${fmt(c.total / 2)}).`  // idem
+}
+```
+
+---
+
+### Hallazgo 4 — Selector de guests muestra 1–10 para todas las búsquedas (BUG-013 confirmado)
+
+**Qué estaba haciendo:** Seleccionar 6 guests → Search.
+
+**Qué esperaba ver:** La opción 6 no existe (max room = 5) o aparecen 0 rooms.
+
+**Qué vi:** El selector tiene opciones 1 guest hasta 10 guests. Con 6 guests seleccionados, las 3 habitaciones aparecen (incluyendo Family Loft max 5). Las habitaciones no filtran por capacidad del buscador, solo bloquean en el Book.
+
+**Severidad:** Confunde — muestra opciones imposibles y rooms que el sistema rechazará al bookear.
+
+**Error en consola:** No.
+
+---
+
+### Hallazgo 5 — Room seleccionada no se deselecciona al subir guests sobre su capacidad (OQ-008)
+
+**Qué estaba haciendo:** Seleccionar Cozy Studio (max 2, 2 guests) → cambiar guests a 3.
+
+**Qué esperaba ver:** Cozy Studio se deselecciona o aparece un warning de capacidad.
+
+**Qué vi:** Cozy Studio permanece seleccionada. El summary no cambia. El usuario no recibe ningún feedback sobre el conflicto de capacidad. El error solo aparece al hacer click en "Book now".
+
+**Severidad:** Confunde — estado del widget es inconsistente (room seleccionada con guests incompatibles, sin feedback visual).
+
+**Error en consola:** No.
+
+---
+
+### Hallazgo 6 — "Book now" habilitado en estado inicial (sin fechas ni room)
+
+**Qué estaba haciendo:** Abrir la app sin tocar nada → observar el botón "Book now".
+
+**Qué esperaba ver:** Botón deshabilitado (disabled) hasta tener fechas + room.
+
+**Qué vi:** El botón está habilitado. Al clickearlo muestra el alert "Please select dates and a room before booking." Funciona correctamente, pero el botón habilitado en estado vacío es confuso — induce a clickearlo innecesariamente.
+
+**Severidad:** Cosmético — flujo correcto pero botón no comunica su estado.
+
+**Error en consola:** No.
+
+---
+
+### Hallazgo 7 — Fechas invertidas/inválidas muestran precios negativos en el summary
+
+**Qué estaba haciendo:** Check-in = 11 Jun, check-out = 10 Jun (invertidas) → seleccionar Cozy Studio.
+
+**Qué esperaba ver:** Mensaje de error o summary vacío/neutral.
+
+**Qué vi:** Summary muestra "Cozy Studio × -1 nights $-95.00 | Subtotal $-95.00 | Tax (12%) $-11.40 | Total $-106.40". El booking es bloqueado al clickear, pero el display de precios negativos en pantalla es confuso.
+
+**Severidad:** Cosmético — la validación funciona pero la UI no enmascara el estado inválido.
+
+**Error en consola:** No.
+
+---
+
+### Hallazgo 8 — fmt() sin separador de miles
+
+**Qué estaba haciendo:** Reservar 30 noches (Cozy Studio = $3,192.00).
+
+**Qué esperaba ver:** "$3,192.00"
+
+**Qué vi:** "$3192.00" — la función `fmt()` es `"$" + n.toFixed(2)` sin separador de miles. Afecta cualquier monto ≥ $1,000 (Family Loft × 5 noches = $1,176, Family Loft × 30 noches = $7,056).
+
+**Severidad:** Cosmético — legibilidad reducida para montos grandes.
+
+**Error en consola:** No.
+
+---
+
+### Hallazgo 9 — Códigos de cupón son case-insensitive (comportamiento no documentado)
+
+**Qué estaba haciendo:** Ingresar "save15" en minúsculas.
+
+**Qué vi:** Se aplica correctamente como SAVE15 (status "Applied: 15% off any stay", total $180.88).
+
+**Severidad:** Sin severidad negativa — es buen UX. Pero la spec solo muestra cupones en mayúsculas. Comportamiento no documentado, podría ser intencional.
+
+**Error en consola:** No.
+
+---
+
+### Hallazgo 10 — Overflow horizontal en viewport de 400px
+
+**Qué estaba haciendo:** Redimensionar ventana a 400px de ancho.
+
+**Qué vi:** La app genera scroll horizontal. El layout de dos columnas se colapsa en una sola columna y es usable, pero hay contenido que excede el ancho visible.
+
+Screenshot: `exploration-screenshots/37-r6-E5-400px.png`
+
+**Severidad:** Cosmético — la app no fue diseñada con responsive layout para móvil, pero es un widget embebible donde el viewport del host determina el ancho.
+
+**Error en consola:** No.
+
+---
+
+### Hallazgo 11 — Mismo código de confirmación en reservas consecutivas (necesita verificación humana)
+
+**Qué estaba haciendo:** Book → Cancel → Book de nuevo sin recargar la página.
+
+**Qué vi:** Ambos bookings mostraron el código "BN-65RYYN". Pueden ser dos causas: (a) `Math.random()` colisionó en ejecución headless muy rápida (probabilidad 1/36^6 ≈ 1/2.2B, improbable pero posible en tests), o (b) el estado no se limpia completamente al cancelar y el código se reutiliza.
+
+**Severidad:** Necesita verificación humana en browser real (no headless). Si ocurre en producción sería Bloquea — dos bookings con el mismo código de confirmación.
+
+**Error en consola:** No.
+
+---
+
+### Resumen de la sesión
+
+| # | Hallazgo | Severidad | ¿Nuevo? |
+|---|----------|-----------|---------|
+| 1 | Dos líneas de descuento con Plus+coupon mismo % | Confunde | ✅ Nuevo |
+| 2 | Add-ons persisten sin habitación | Confunde | ✅ Nuevo |
+| 3 | BUG-011 incompleto: monto refund es dinámico | Bloquea | ✅ Nuevo (fix parcial) |
+| 4 | Selector guests 1–10 (BUG-013) | Confunde | Confirmado |
+| 5 | Room no se deselecciona al subir guests (OQ-008) | Confunde | Confirmado |
+| 6 | Book btn habilitado en estado vacío | Cosmético | ✅ Nuevo |
+| 7 | Precios negativos con fechas invertidas | Cosmético | ✅ Nuevo |
+| 8 | fmt() sin separador de miles | Cosmético | ✅ Nuevo |
+| 9 | Cupones case-insensitive (no documentado) | Info | ✅ Nuevo |
+| 10 | Overflow horizontal en 400px | Cosmético | ✅ Nuevo |
+| 11 | Mismo código en reservas consecutivas | Verificar | ✅ Nuevo |
+
+**Hallazgos que requieren acción antes de producción:** Hallazgos 1, 2, y 3.
+
+**Hallazgos 3 específicamente:** El fix de BUG-011 está incompleto — necesita guardar `state.bookedTotal` al hacer booking y usar ese valor fijo en `renderRefundInfo()` y en el cancel alert.
+
+**Console errors durante toda la sesión:** 0
+
+---
+
 ## Part 7 — Manual vs AI-assisted work
 
 **What AI did:**
 - Read and analyzed `App/Client_Spec.md` and `App/index.html` (all ~550 lines)
 - Extracted 24 explicit + 12 implicit requirements, 8 open questions, 12 mismatches
-- Identified all 15 bugs including the 3 correlational ones with concrete dollar values
-- Wrote all 50 Playwright tests with `// Fails if:` comments and `page.clock` usage
-- Applied all 13 bug fixes (minimum-change edits)
+- Identified all 23 bugs including 6 correlational ones with concrete dollar values
+- Wrote all 60 Playwright tests with `// Fails if:` comments and `page.clock` usage
+- Applied all fixes (minimum-change edits)
 - Wrote `requirements.md`, `test-plan.md`, `bug-report.md`, `qa-summary.md`, `prompts.md`
 
 **What I did manually:**
 - Verified all 12 MM- mismatch entries by independently re-reading `calculate()` line by line
 - Cross-checked 8 dollar-amount calculations from bug-report.md on paper
-- Reviewed all 50 `// Fails if:` comments for accuracy
+- Reviewed all 62 `// Fails if:` comments for accuracy
 - Fixed 2 test locator bugs (over-matching on `$285.00` text and "Breakfast" text)
 - Ran every `npx playwright test` command and confirmed each pass/fail
 - Verified that each fix in `App/index.html` was the minimum change (no scope creep)

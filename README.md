@@ -22,11 +22,11 @@ A complete QA engagement on a single-page hotel booking widget (vanilla HTML + J
 
 | Metric | Value |
 |--------|-------|
-| Bugs found | 15 (4 Critical, 7 High, 2 Medium, 2 Low) |
-| Correlational bugs | 3 |
-| Tests written | 50 |
-| Tests passing before fixes | 35 / 50 |
-| Tests passing after fixes | 50 / 50 |
+| Bugs found | 25 (4 Critical, 9 High, 10 Medium, 2 Low) |
+| Correlational bugs | 6 |
+| Tests written | 62 |
+| Tests passing before fixes | 35 / 62 |
+| Tests passing after fixes | 62 / 62 |
 | Regressions introduced | 0 |
 | axe-core critical violations | 0 |
 
@@ -81,7 +81,7 @@ npx playwright test --reporter=list
 
 **BUG-010 — WEEKEND10 persisted after date change:** Applying the `WEEKEND10` coupon on a Friday then changing check-in to Monday left the coupon active. Requires WEEKEND10 to be applied first, followed by a date change.
 
-**BUG-011 — Post-booking form mutability:** After confirming a booking, the check-in date input remained editable. Changing it updated the refund calculation — a guest could convert a 50% refund into a full refund by manipulating the field post-booking.
+**BUG-011 — Post-booking form stays editable:** After confirming a booking, all form controls remained interactive. Changing check-in/check-out dates, room, or add-ons updated the refund policy and dollar amount in real time — a guest could convert a 50% refund ($106.40) into a full refund ($212.80) by manipulating fields after booking. Fix: `setFormLocked()` disables all controls on booking + `state.bookedTotal` freezes the refund amount.
 
 ### Rule 1 verification (tests must fail when bugs exist)
 
